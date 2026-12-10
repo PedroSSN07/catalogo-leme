@@ -1,0 +1,343 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAdmin() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/administradores/$(request.auth.uid));
+    }
+    // A lista de acesso é gerenciada pelo console ou por um servidor com IAM.
+    match /administradores/{id} {
+      allow read, write: if false;
+    }
+    function validCode(code) { return code.matches('^[A-Z0-9]{8,32}$'); }
+    // Canonical maps have exactly two keys, string names and integral quantities.
+    // Original items must belong to this canonical set; extra fields, fractional
+    // quantities and coerced types cannot match any canonical entry. This checks
+    // every item while staying within Rules' 1000-expression request limit.
+    function typedItem(item) {
+      return {'nome': string(item.nome), 'qtd': int(item.qtd)};
+    }
+    function validItems(items) {
+      // Padding makes all 50 reads safe, including for shorter real lists.
+      let pad1 = [{'nome':'', 'qtd':1}];
+      let pad2 = pad1.concat(pad1);
+      let pad4 = pad2.concat(pad2);
+      let pad8 = pad4.concat(pad4);
+      let pad16 = pad8.concat(pad8);
+      let pad32 = pad16.concat(pad16);
+      let padded = items.concat(pad32).concat(pad32);
+      return items is list && items.size() > 0 && items.size() <= 50
+        && items.toSet().hasOnly([
+        typedItem(padded[0]),
+        typedItem(padded[1]),
+        typedItem(padded[2]),
+        typedItem(padded[3]),
+        typedItem(padded[4]),
+        typedItem(padded[5]),
+        typedItem(padded[6]),
+        typedItem(padded[7]),
+        typedItem(padded[8]),
+        typedItem(padded[9]),
+        typedItem(padded[10]),
+        typedItem(padded[11]),
+        typedItem(padded[12]),
+        typedItem(padded[13]),
+        typedItem(padded[14]),
+        typedItem(padded[15]),
+        typedItem(padded[16]),
+        typedItem(padded[17]),
+        typedItem(padded[18]),
+        typedItem(padded[19]),
+        typedItem(padded[20]),
+        typedItem(padded[21]),
+        typedItem(padded[22]),
+        typedItem(padded[23]),
+        typedItem(padded[24]),
+        typedItem(padded[25]),
+        typedItem(padded[26]),
+        typedItem(padded[27]),
+        typedItem(padded[28]),
+        typedItem(padded[29]),
+        typedItem(padded[30]),
+        typedItem(padded[31]),
+        typedItem(padded[32]),
+        typedItem(padded[33]),
+        typedItem(padded[34]),
+        typedItem(padded[35]),
+        typedItem(padded[36]),
+        typedItem(padded[37]),
+        typedItem(padded[38]),
+        typedItem(padded[39]),
+        typedItem(padded[40]),
+        typedItem(padded[41]),
+        typedItem(padded[42]),
+        typedItem(padded[43]),
+        typedItem(padded[44]),
+        typedItem(padded[45]),
+        typedItem(padded[46]),
+        typedItem(padded[47]),
+        typedItem(padded[48]),
+        typedItem(padded[49])
+      ]);
+    }
+    function itemValidoAte(itens, i) {
+      return i >= itens.size() || (itens[i].keys().hasOnly(['nome', 'qtd'])
+        && itens[i].nome is string && itens[i].qtd is number && itens[i].qtd == int(itens[i].qtd));
+    }
+    function validSummaryFields(s, code) {
+      return s.keys().hasOnly(['codigo', 'status', 'tipo', 'criadoEm', 'atualizadoEm', 'total', 'itens'])
+        && s.keys().hasAll(['codigo', 'status', 'tipo', 'criadoEm', 'atualizadoEm', 'total', 'itens'])
+        && s.codigo == code && validCode(code)
+        && s.status in ['novo', 'confirmado', 'enviado', 'entregue', 'cancelado']
+        && s.tipo in ['entrega', 'retirada']
+        && s.criadoEm is string && s.atualizadoEm is string
+        && s.total is number && s.total >= 0;
+    }
+    function validSummary(s, code) {
+      let itens = s.itens;
+      return validSummaryFields(s, code) && itens is list && itens.size() > 0
+        && (itens.size() > 8 ? validItems(itens) :
+          itemValidoAte(itens, 0) &&
+          itemValidoAte(itens, 1) &&
+          itemValidoAte(itens, 2) &&
+          itemValidoAte(itens, 3) &&
+          itemValidoAte(itens, 4) &&
+          itemValidoAte(itens, 5) &&
+          itemValidoAte(itens, 6) &&
+          itemValidoAte(itens, 7));
+    }
+    function validReceipt(r, code) {
+      return r.keys().hasOnly(['codigo', 'tentativa', 'estado'])
+        && r.keys().hasAll(['codigo', 'tentativa', 'estado'])
+        && r.estado in ['registrado', 'cancelado']
+        && r.codigo == code && validCode(code) && r.tentativa is string
+        && r.tentativa.matches('^[a-f0-9]{32}$');
+    }
+    function matchesOrder(s, p) {
+      return s == p.resumo && s.codigo == p.codigo && s.status == p.status
+        && s.tipo == p.tipo && s.total == p.total && s.criadoEm == p.criadoEm;
+    }
+    function newTriple(code) {
+      let p = getAfter(/databases/$(database)/documents/pedidos/$(code)).data;
+      let s = getAfter(/databases/$(database)/documents/acompanhamento/$(code)).data;
+      let r = getAfter(/databases/$(database)/documents/recibos/$(code)).data;
+      return !exists(/databases/$(database)/documents/pedidos/$(code))
+        && !exists(/databases/$(database)/documents/acompanhamento/$(code))
+        && !exists(/databases/$(database)/documents/recibos/$(code))
+        && matchesOrder(s, p)
+        && validReceipt(r, code) && r.estado == 'registrado' && r.tentativa == p.tentativa
+        && p.status == 'novo' && p.cliente is map
+        && p.itens is list && p.itens.size() > 0 && p.itens.size() <= 50;
+    }
+    function registroCheckout(p, code) {
+      return p.registroEm == request.time && p.codigo == code && code.matches('^[A-Z0-9]{12}$')
+        && p.status == 'novo' && p.estoqueBaixado == false && p.estoqueNaCriacao == false
+        && p.tentativa is string && p.tentativa.matches('^[a-f0-9]{32}$');
+    }
+    function varianteDisponivel(item, variante) {
+      return item.vid != '' && item.vid == variante.id && item.variante == variante.nome
+        && variante.estoque is int && variante.estoque >= item.qtd;
+    }
+    function produtoDaLinha(item) {
+      let produto = get(/databases/$(database)/documents/produtos/$(item.id)).data;
+      let variantes = produto.get('variantes', []);
+      return produto.get('ativo', true) != false && item.nome == produto.nome && item.preco == produto.preco
+        && produto.estoque is int && produto.estoque >= item.qtd
+        && ((item.posicao == -1 && item.vid == '' && item.variante == '' && variantes.size() == 0)
+          || (item.posicao >= 0 && item.posicao < variantes.size() && varianteDisponivel(item, variantes[item.posicao])));
+    }
+    function linhaDoPedido(itens, resumo, i) {
+      return i >= itens.size() || linhaLigada(itens[i], resumo[i]);
+    }
+    function linhaLigada(item, resumo) {
+      return item.keys().hasOnly(['id', 'vid', 'nome', 'variante', 'qtd', 'preco', 'posicao'])
+        && item.id is string && item.id.matches('^[^/]+$') && item.posicao is int
+        && item.nome is string && item.vid is string && item.variante is string
+        && item.preco is number && item.preco >= 0 && item.qtd is int && item.qtd >= 1 && item.qtd <= 99
+        && resumo.keys().hasOnly(['nome', 'qtd']) && resumo.qtd == item.qtd
+        && ((item.variante == '' && resumo.nome == item.nome)
+          || (item.variante != '' && resumo.nome == item.nome + ' (' + item.variante + ')'));
+    }
+    function linhaDoProduto(itens, i) {
+      return i >= itens.size() || produtoDaLinha(itens[i]);
+    }
+    function subtotalLinha(itens, i) {
+      return i < itens.size() ? math.round(itens[i].preco * 100) * itens[i].qtd : 0;
+    }
+    function pagamentoChave(forma) {
+      return {'Pix':'pix', 'Cartão de crédito':'credito', 'Cartão de débito':'debito', 'Dinheiro':'dinheiro'}[forma];
+    }
+    function centavos(valor) {
+      return valor is number && valor > 0 ? math.round(valor * 100) : 0;
+    }
+    function freteValido(p, c, subtotal) {
+      let path = /databases/$(database)/documents/configuracoes/fretes;
+      let regioes = get(path).data.regioes;
+      let zona = regioes.size() == 0 ? {'nome':'', 'valor':c.get('taxaEntrega', 10)} : regioes[p.regiaoId];
+      let minimo = centavos(c.get('freteGratisAcima', 200));
+      return p.retirada == '' && (regioes.size() != 0 || p.regiaoId == '')
+        && p.regiao == zona.nome
+        && p.frete == (minimo > 0 && subtotal >= minimo ? 0 : centavos(zona.valor)) / 100.0;
+    }
+    function minutosRetirada(hora) {
+      let partes = hora.split(':');
+      return int(partes[0]) * 60 + int(partes[1]);
+    }
+    function agendaValida(c, data, hora) {
+      let partes = data.split('-');
+      let dia = timestamp.date(int(partes[0]), int(partes[1]), int(partes[2]));
+      let hoje = request.time - duration.value(3, 'h');
+      let inicio = minutosRetirada(c.get('retiradaHoraInicio', '09:00'));
+      let fim = minutosRetirada(c.get('retiradaHoraFim', '18:00'));
+      let horario = minutosRetirada(hora);
+      let passo = c.get('retiradaIntervalo', 60);
+      return dia >= hoje.date() + duration.value(c.get('retiradaAntecedenciaDias', 0), 'd')
+        && dia <= hoje.date() + duration.value(c.get('retiradaMaxDias', 30), 'd')
+        && c.get('retiradaDias', [1, 2, 3, 4, 5, 6]).hasAny([dia.dayOfWeek() % 7])
+        && horario >= inicio && horario <= fim && passo > 0 && (horario - inicio) % passo == 0
+        && dia + duration.value(horario, 'm') >= hoje;
+    }
+    function retiradaValida(p, c) {
+      return p.frete == 0 && p.regiaoId == '' && p.regiao == ''
+        && p.retirada.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2} ([01][0-9]|2[0-3]):[0-5][0-9]$')
+        && agendaValida(c, p.retirada.split(' ')[0], p.retirada.split(' ')[1]);
+    }
+    function descontoCupom(p, subtotal) {
+      let id = p.get('cupomId', '');
+      return id == '' ? 0 : (id is string && id.matches('^[^/]+$')
+        ? valorCupom(p, subtotal, get(/databases/$(database)/documents/cupons/$(id)).data) : -1);
+    }
+    function valorCupom(p, subtotal, cupom) {
+      let valor = cupom.get('valor', 0);
+      let tipo = cupom.get('tipo', '');
+      let fixo = centavos(valor);
+      return cupom.get('ativo', true) != false && cupom.codigo is string && cupom.codigo.size() > 0
+        && p.cupom == cupom.codigo && subtotal >= centavos(cupom.get('minimo', 0))
+        && valor is number && valor > 0
+        ? (tipo == 'fixo' ? (fixo <= subtotal ? fixo : subtotal)
+          : (tipo == 'percentual' && valor <= 100 ? math.round(subtotal * fixo / 10000.0) : -1))
+        : -1;
+    }
+    function descontosValidos(p, subtotal, abatimento, total) {
+      return p.desconto == (subtotal - total) / 100.0 &&
+        (p.get('cupomId', '') == ''
+          ? p.cupom == (subtotal > total ? 'Pix' : '') && p.get('descontoCupom', 0) == 0
+            && p.get('descontoPix', p.desconto) == p.desconto
+          : abatimento > 0 && p.descontoCupom == abatimento / 100.0
+            && p.descontoPix == (subtotal - abatimento - total) / 100.0);
+    }
+    function trocoValido(p, total) {
+      let valor = p.get('troco', 0);
+      let pago = centavos(valor);
+      return !p.keys().hasAny(['troco']) ||
+        (p.pagamento == 'Dinheiro' && valor is number && pago > total && pago <= 9007199254740991
+          && valor == pago / 100.0);
+    }
+    function valoresValidos(p) {
+      let path = /databases/$(database)/documents/configuracoes/geral;
+      let c = exists(path) ? get(path).data : {};
+      let taxa = c.get('pixDesconto', 0);
+      let desconto = p.pagamento == 'Pix' && taxa is number && taxa >= 0 && taxa <= 100
+        ? math.round(taxa * 100) : 0;
+      let subtotal = subtotalLinha(p.itens, 0) +
+        subtotalLinha(p.itens, 1) +
+        subtotalLinha(p.itens, 2) +
+        subtotalLinha(p.itens, 3);
+      let abatimento = descontoCupom(p, subtotal);
+      let total = math.round((subtotal - abatimento) * (10000 - desconto) / 10000.0);
+      return c.get(p.tipo + 'Ativa', true) == true
+        && c.get('pagamentos', {}).get(pagamentoChave(p.pagamento), true) == true
+        && subtotal >= centavos(c.get('pedidoMinimo', 0))
+        && (p.tipo == 'entrega' ? freteValido(p, c, subtotal) : retiradaValida(p, c))
+        && p.subtotal == subtotal / 100.0 && p.total == (total + centavos(p.frete)) / 100.0
+        && descontosValidos(p, subtotal, abatimento, total)
+        && trocoValido(p, total + centavos(p.frete))
+        && p.fretePendente == false;
+    }
+    function dadosCheckout(p) {
+      return p.keys().hasOnly(['codigo', 'tentativa', 'status', 'tipo', 'criadoEm', 'cliente', 'endereco', 'retirada', 'regiao', 'regiaoId',
+          'pagamento', 'troco', 'itens', 'subtotal', 'desconto', 'cupom', 'cupomId', 'descontoCupom', 'descontoPix', 'frete', 'fretePendente', 'total', 'estoqueBaixado',
+          'estoqueNaCriacao', 'registroEm', 'resumo'])
+        && p.cliente.keys().hasOnly(['nome', 'telefone'])
+        && p.cliente.nome is string && p.cliente.nome.size() > 0 && p.cliente.nome.size() <= 100
+        && p.cliente.telefone is string && p.cliente.telefone.matches('^(55)?[1-9][0-9]{9,10}$')
+        && p.itens is list && p.itens.size() > 0 && p.itens.size() <= 4
+        && p.pagamento in ['Pix', 'Cartão de crédito', 'Cartão de débito', 'Dinheiro']
+        && ((p.tipo == 'entrega' && p.endereco is string && p.endereco.size() > 0 && p.endereco.size() <= 240 && p.retirada == '')
+          || (p.tipo == 'retirada' && p.endereco == ''));
+    }
+    // Historico dos pedidos com baixa de estoque no checkout antigo.
+    match /reservasEstoque/{token} {
+      allow read: if isAdmin();
+    }
+    function criarPedidoCheckout(p, code) {
+      let recibo = /databases/$(database)/documents/recibos/$(code);
+      let resumo = /databases/$(database)/documents/acompanhamento/$(code);
+      return registroCheckout(p, code) && dadosCheckout(p) && valoresValidos(p)
+        && !exists(recibo) && getAfter(recibo).data.estado == 'registrado'
+        && !exists(resumo) && getAfter(resumo).data == p.resumo;
+    }
+    function criarResumoCheckout(s, code) {
+      let pedido = /databases/$(database)/documents/pedidos/$(code);
+      let p = getAfter(pedido).data;
+      let itens = p.itens;
+      let resumo = s.itens;
+      // Pedido, resumo e recibo são obrigatórios no mesmo commit. A leitura
+      // dos produtos fica dividida entre o resumo e o recibo.
+      return !exists(pedido) && registroCheckout(p, code) && validSummaryFields(s, code)
+        && matchesOrder(s, p) && resumo.size() == itens.size()
+        && linhaDoPedido(itens, resumo, 0) && linhaDoPedido(itens, resumo, 1)
+        && linhaDoProduto(itens, 0) && linhaDoProduto(itens, 1);
+    }
+    function criarReciboCheckout(r, code) {
+      let pedido = /databases/$(database)/documents/pedidos/$(code);
+      let p = getAfter(pedido).data;
+      let itens = p.itens;
+      let resumo = p.resumo.itens;
+      return !exists(pedido) && r.estado == 'registrado' && validReceipt(r, code)
+        && registroCheckout(p, code) && p.tentativa == r.tentativa
+        && linhaDoPedido(itens, resumo, 2) && linhaDoPedido(itens, resumo, 3)
+        && linhaDoProduto(itens, 2) && linhaDoProduto(itens, 3);
+    }
+    match /pedidos/{code} {
+      allow create: if isAdmin() ? newTriple(code) : criarPedidoCheckout(request.resource.data, code);
+      allow read: if isAdmin();
+      allow update, delete: if isAdmin();
+    }
+    match /acompanhamento/{code} {
+      allow get: if true;
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        ? validSummary(request.resource.data, code)
+          && matchesOrder(request.resource.data, getAfter(/databases/$(database)/documents/pedidos/$(code)).data)
+        : criarResumoCheckout(request.resource.data, code);
+      allow update: if isAdmin() && validSummary(request.resource.data, code)
+        && matchesOrder(request.resource.data, getAfter(/databases/$(database)/documents/pedidos/$(code)).data);
+      allow delete: if isAdmin();
+    }
+    // Public proof of an atomic create, never personal data or an authentication secret.
+    // Immutable even for admins; delete only together with the private order.
+    match /recibos/{code} {
+      allow get: if true;
+      allow list: if isAdmin();
+      allow create: if (request.resource.data.estado == 'registrado'
+        && (isAdmin() ? newTriple(code) : criarReciboCheckout(request.resource.data, code)))
+        || (validReceipt(request.resource.data, code)
+        && request.resource.data.estado == 'cancelado'
+        && !exists(/databases/$(database)/documents/pedidos/$(code))
+        && !existsAfter(/databases/$(database)/documents/pedidos/$(code))
+        && !exists(/databases/$(database)/documents/acompanhamento/$(code))
+        && !existsAfter(/databases/$(database)/documents/acompanhamento/$(code)));
+      allow update: if false;
+      allow delete: if isAdmin() && resource.data.estado == 'registrado'
+        && exists(/databases/$(database)/documents/pedidos/$(code))
+        && !existsAfter(/databases/$(database)/documents/pedidos/$(code));
+    }
+    match /{collection}/{document} {
+      allow read: if collection in ['produtos', 'categorias', 'cupons', 'configuracoes', 'fretes'];
+      allow write: if isAdmin() && collection in ['produtos', 'categorias', 'cupons', 'configuracoes', 'fretes'];
+      allow read, write: if isAdmin() && collection in ['vendas', 'caixas', 'contas', 'movimentos', 'clientes'];
+    }
+  }
+}
+

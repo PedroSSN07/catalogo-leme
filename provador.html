@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="theme-color" content="#faf8f5">
+    <script src="theme.js"></script>
+    <title>Provador de Camisas | LEME</title>
+    <link rel="icon" type="image/png" sizes="64x64" href="assets/leme-favicon.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link
+        href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;1,500&family=Manrope:wght@400;500;600;700;800&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="nova-loja/css/splash.css">
+    <link rel="stylesheet" href="provador.css">
+    <link rel="stylesheet" href="theme.css">
+</head>
+
+<body class="leme-fitting">
+    <div id="splash" class="fitting-splash" data-show-on-load role="status" hidden>
+        <div class="sp-logo"><img src="assets/leme-favicon.png" width="64" height="64" alt=""></div>
+        <span>Carregando o provador…</span>
+    </div>
+    <script src="nova-loja/js/splash.js"></script>
+    <header><a href="index.html" class="brand"><img src="assets/leme-logo.png"
+                data-dark-src="assets/leme-logo-dark.png" alt="LEME"><span>PROPÓSITO QUE
+                DIRECIONA.</span></a>
+        <div class="fitting-header-actions">
+            <a href="index.html">← Voltar à loja</a><strong>Provador de camisas</strong>
+            <label class="theme-control" title="Alterar modo de exibição" hidden>
+                <svg class="theme-icon" viewBox="0 0 24 24" width="16" height="16" fill="none"
+                    stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"
+                    aria-hidden="true" focusable="false">
+                    <g data-theme-icon="system"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/></g>
+                    <g data-theme-icon="light"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></g>
+                    <g data-theme-icon="dark"><path d="M20.8 14.3A8.8 8.8 0 0 1 9.7 3.2 9 9 0 1 0 20.8 14.3Z"/></g>
+                </svg>
+                <select data-theme-choice aria-label="Modo de exibição">
+                    <option value="system">Seguir sistema</option>
+                    <option value="light">Modo claro</option>
+                    <option value="dark">Modo escuro</option>
+                </select>
+            </label>
+        </div>
+    </header>
+    <main>
+        <div class="preview" id="previa" tabindex="-1">
+            <div class="preview-top">
+                <div class="switch" role="group" aria-label="Lado da camisa">
+                    <button class="active" data-art-side="front" type="button" aria-pressed="true">Frente</button>
+                    <button data-art-side="back" type="button" aria-pressed="false">Costas</button>
+                </div>
+                <span class="hint">Arraste a arte para posicionar</span>
+                <a class="editor-jump mobile-preview-link" href="#ajustes">Ajustes ↓</a>
+            </div><canvas id="stage" width="900" height="900" aria-label="Prévia da camisa personalizada"></canvas>
+            <div class="preview-foot"><span id="viewInfo">Básica · Branco · Frente</span><span>Simulação ilustrativa •
+                    confirme medidas no atendimento</span></div>
+            <p id="previewStatus" class="preview-status" role="status"></p>
+            <button id="retryPreview" class="preview-retry" type="button" hidden>Tentar carregar a prévia</button>
+        </div>
+        <div class="panel" id="ajustes" tabindex="-1">
+            <div class="intro"><span class="eyebrow">LEME · PERSONALIZAÇÃO</span>
+                <h1>Crie sua <em>camisa.</em></h1>
+                <p>Veja sua ideia ganhar forma antes de solicitar o orçamento.</p>
+            </div>
+            <section>
+                <h2><b>01</b> Modelo</h2>
+                <div class="choices" id="models" role="group" aria-label="Modelo"><button class="selected"
+                        data-model="Básica" type="button" aria-pressed="true">Camiseta básica</button>
+                    <button data-model="Oversized" type="button" aria-pressed="false">Oversized</button></div>
+            </section>
+            <section>
+                <h2><b>02</b> Cor da camisa</h2>
+                <div class="swatches" id="colors" role="group" aria-label="Cor da camisa"><button class="selected"
+                        data-color="Branco" style="--swatch:#fff" type="button" aria-pressed="true"><i></i><span>Branco</span></button>
+                    <button data-color="Off-white" style="--swatch:#e9e2d4" type="button" aria-pressed="false"><i></i><span>Off-white</span></button>
+                    <button data-color="Preto" style="--swatch:#222" type="button" aria-pressed="false"><i></i><span>Preto</span></button>
+                </div>
+            </section>
+            <section id="estampa" tabindex="-1">
+                <h2><b>03</b> Estampa <small id="editing">Editando a frente</small></h2>
+                <div class="switch editor-side-switch" role="group" aria-label="Lado que deseja editar">
+                    <button class="active" data-art-side="front" type="button" aria-pressed="true">Frente</button>
+                    <button data-art-side="back" type="button" aria-pressed="false">Costas</button>
+                </div>
+                <label class="upload">Adicionar arte PNG, JPG ou WebP<input type="file" id="artFile"
+                        accept="image/png,image/jpeg,image/webp" aria-describedby="fileName"></label>
+                <p class="small" id="fileName">Você pode colocar uma arte diferente em cada lado.</p>
+                <p id="artStatus" class="small" role="status"></p>
+                <div class="actions"><button type="button" id="removeArt">Remover arte deste lado</button><button type="button" id="copyArt">Copiar
+                        para o outro lado</button></div>
+                <fieldset class="position-fields" id="artPosition" disabled>
+                    <legend>Posição da estampa</legend>
+                    <div class="choices position-presets" role="group" aria-label="Posições prontas">
+                        <button type="button" data-print-position="chest" aria-pressed="false">Peito esquerdo</button>
+                        <button type="button" data-print-position="center" aria-pressed="false">Centro da frente</button>
+                        <button type="button" data-print-position="upper" aria-pressed="false" hidden>Alto das costas</button>
+                    </div>
+                    <label class="field">Horizontal <span id="xLabel"></span><input id="artX" type="range" min="215" max="575" value="400"></label>
+                    <label class="field">Vertical <span id="yLabel"></span><input id="artY" type="range" min="270" max="700" value="435"></label>
+                </fieldset>
+                <label class="field">Largura da estampa <span id="widthLabel">25
+                        cm (aprox.)</span><input id="artWidth" type="range" min="8" max="34" value="25"></label><label
+                    class="field">Rotação <span id="rotationLabel">0°</span><input id="artRotation" type="range"
+                        min="-30" max="30" value="0"></label>
+                <p class="small">As medidas são aproximadas. O tamanho real da estampa será confirmado pela LEME.</p>
+                <p id="printFitStatus" class="small" role="status"></p>
+                <a class="editor-jump mobile-preview-link" href="#previa">Voltar à prévia ↑</a>
+            </section>
+            <section>
+                <h2><b>04</b> Pedido</h2>
+                <form id="fittingOrder">
+                <div class="two"><label>Tamanho<select id="size">
+                            <option>P</option>
+                            <option selected>M</option>
+                            <option>G</option>
+                            <option>GG</option>
+                            <option>XG (consultar)</option>
+                        </select></label><label>Quantidade<input id="quantity" type="number" min="1" max="999"
+                            value="1" required inputmode="numeric"></label></div><label class="notes">Observações<textarea id="notes" rows="2"
+                        placeholder="Ex.: estampa centralizada, nome, detalhes especiais..."></textarea></label><button
+                    id="whatsapp" type="submit" class="primary">Preparar pedido</button>
+                <a id="fittingLink" class="primary fitting-link" target="_blank" rel="noopener noreferrer" hidden>Abrir WhatsApp ↗</a>
+                <p id="fittingStatus" role="status"></p>
+                </form>
+                <button id="download" type="button" class="secondary">Salvar prévia em PNG</button>
+                <p class="small">Salve a prévia e anexe o PNG à conversa. A LEME confirma o valor e o prazo pelo WhatsApp.</p>
+                <p id="feedback" role="status"></p>
+            </section>
+        </div>
+    </main>
+    <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+    <script defer src="nova-loja/firebase-config.js"></script>
+    <script defer src="nova-loja/js/db.js"></script>
+    <script src="contact.js"></script>
+    <script src="provador.js"></script>
+</body>
+
+</html>

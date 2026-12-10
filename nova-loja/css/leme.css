@@ -1,0 +1,60 @@
+/* Leme identity — gold, bronze and warm white from the supplied reference. */
+:root {
+  --primaria: #936020; --on-primaria: #fff;
+  --secundaria: #372818; --on-secundaria: #fff7e9;
+  --bg: #faf8f4; --texto: #30291f;
+  --card: #fff; --suave: #756957; --borda: #e5ddcf;
+  --surface: #fff; --surface-soft: #f3eee4; --ink: #30291f; --muted: #756957;
+  --line: #e5ddcf; --page: var(--bg);
+  --hero-bg: #f6f3ec; --hero-text: #382a18; --hero-muted: #796747;
+}
+html[data-theme="dark"] {
+  --bg: #191610 !important; --texto: #faf3e6 !important;
+  --card: #242018; --suave: #c3b59d; --borda: #443b2c;
+  --surface: #242018; --surface-soft: #30291f; --ink: #faf3e6; --muted: #c3b59d;
+  --line: #443b2c; --page: #191610;
+  --hero-bg: #191610; --hero-text: #faf3e6; --hero-muted: #d3c2a3;
+}
+:where(button,a,input,select,textarea):focus-visible { outline-color: #bd8735; }
+.hero { background: var(--hero-bg); color: var(--hero-text); }
+.hero:not(.hero--banner)::after { background: radial-gradient(ellipse at 76% 48%,#c38b3020,transparent 55%); }
+.hero h1 { max-width: 100%; }
+.hero-kicker, .hero #hero-slogan, .hero-caption { color: var(--hero-muted); }
+.hero-kicker::before { background: #d7a44c; box-shadow: 0 0 16px #c4934366; }
+.hero-cta { background: var(--primaria); color: var(--on-primaria); }
+.hero-caption { border-color: color-mix(in srgb,var(--hero-text) 18%,transparent); }
+.hero-caption a { color: var(--hero-text); }
+html[data-theme="dark"] .link-btn { color: #e3b665; }
+html[data-theme="dark"] .card img { background: #f6f3ec; }
+.login { background: radial-gradient(ellipse at 70% 20%,#bd873530,transparent 55%),#191610; }
+.side { background: #211b13; color: #faf3e6; }
+.side nav button.ativo { background: #f4dfb4; color: #382a18; }
+@media (max-width:760px) {
+  .hero:not(.hero--banner) { min-height: 0; }
+  .hero:not(.hero--banner) .hero-inner { padding: 30px 24px 86px; }
+  .hero h1 { max-width: 100%; font-size: clamp(2.6rem,10vw,4rem); }
+  .hero-kicker { margin-bottom: 16px; }
+  .hero #hero-slogan { margin-top: 16px; padding-right: 42px; }
+  .hero-cta { margin-top: 20px; }
+  .hero:not(.hero--banner)::after { background: radial-gradient(ellipse at 50% 68%,#c38b301c,transparent 60%); }
+}
+@media print { :root,html[data-theme="dark"] { --bg:#fff!important; --texto:#111!important; --page:#fff; --surface:#fff; --ink:#111; } }
+
+/* Fixed surfaces keep readable text when the merchant chooses a dark page. */
+.topbar, .card, .caixa, .modal-box, .drawer, .cat-lateral, .info-card, .footer, .produtos-topo { --texto: var(--ink); color: var(--ink); }
+.hero.hero--banner {
+  display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr);
+  align-items: center; gap: 40px; padding: 56px max(32px,calc((100vw - 1240px)/2));
+  min-height: 420px; background: var(--hero-bg); color: var(--hero-text);
+}
+.hero--banner .hero-inner { position: relative; padding: 0; min-width: 0; text-align: left; }
+.hero--banner h1 { font-size: clamp(2.6rem,5vw,5.5rem); }
+.hero-media { display: block; width: 100%; min-width: 0; max-height: 520px; object-fit: contain; border-radius: 20px; }
+.hero:not(.hero--banner) { min-height: 430px; }
+@media (max-width:760px) {
+  .hero.hero--banner { grid-template-columns: minmax(0,1fr); gap: 28px; padding: 32px 24px; min-height: 0; }
+  .hero--banner .hero-inner { text-align: left; }
+  .hero--banner #hero-slogan { padding-right: 0; }
+  .hero-media { max-height: 360px; border-radius: 14px; }
+  .hero:not(.hero--banner) { min-height: 0; }
+}
