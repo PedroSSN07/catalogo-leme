@@ -412,6 +412,12 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; gap: 6
 .menu-pop button:hover, .menu-pop button:focus-visible { background: color-mix(in srgb, var(--primaria) 10%, #fff); color: var(--primaria); outline: none; }
 .menu-pop button i { width: 1.1em; text-align: center; color: var(--primaria); }
 .menu-url { border-top: 1px solid var(--borda); margin-top: 4px; padding: 8px 12px 4px; font-size: .75rem; color: var(--suave); word-break: break-all; }
+@media (max-width: 800px) {
+  .cfg-cab { flex-direction: column; align-items: flex-start; }
+  .cfg-cab .menu-site { width: min(100%, 320px); }
+  .cfg-cab .menu-pop { position: static; min-width: 0; width: 100%; margin-top: 6px; }
+  .cfg-cab .menu-pop button { min-height: 44px; }
+}
 .qr-box { display: grid; gap: 12px; justify-items: center; text-align: center; }
 .qr-img { width: min(300px, 70vw); border: 1px solid var(--borda); border-radius: 14px; padding: 6px; background: #fff; }
 .qr-img svg { width: 100%; height: auto; display: block; }

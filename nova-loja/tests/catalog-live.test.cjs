@@ -9,11 +9,13 @@ class Element {
         this.children = [];
         this.value = '';
         this.dataset = {};
+        this.isConnected = true;
         this.classList = { toggle() {} };
         this.events = {};
     }
     setAttribute() {}
     focus() { this.focused = true; }
+    scrollIntoView() { this.scrolledIntoView = true; }
     removeAttribute(name) { delete this[name]; }
     addEventListener(name, callback) { this.events[name] = callback; }
     append(...children) { this.children.push(...children); }
@@ -28,7 +30,8 @@ class Element {
     querySelector() { return null; }
 }
 
-function boot({ products = [], categories = [], coupons = [], settings = {}, regions = {}, cart = [], orders = new Map(), session = new Map() } = {}) {
+function boot({ products = [], categories = [], coupons = [], settings = {}, regions = {}, cart = [],
+    orders = new Map(), session = new Map(), mobile = false, fetchCep } = {}) {
     const data = { produtos: products, categorias: categories, geral: [{ whatsapp: '5585999990000', ...settings }],
         fretes: [{ regioes: regions }], cupons: coupons };
     const listeners = new Map();
@@ -72,13 +75,21 @@ function boot({ products = [], categories = [], coupons = [], settings = {}, reg
         return nodes.get(id);
     };
     el('checkoutLink').hidden = true;
+    el('floatingWhatsApp').hidden = true;
+    const cartDialog = el('cartDialog');
+    cartDialog.open = false;
+    cartDialog.showModal = () => { cartDialog.open = true; };
+    cartDialog.close = () => { cartDialog.open = false; cartDialog.events.close(); };
+    cartDialog.before = panel => cartDialog.removeChild(panel);
+    const documentEvents = new Map();
     const document = {
         baseURI: 'https://catalog.example/',
         getElementById: el,
         createElement: tag => Object.assign(new Element(), { tag }),
-        querySelectorAll: () => []
+        querySelectorAll: () => [],
+        addEventListener(name, callback) { documentEvents.set(name, callback); }
     };
-    const window = { firebaseConfig: { apiKey: 'test' }, addEventListener() {} };
+    const window = { firebaseConfig: { apiKey: 'test' }, matchMedia: () => ({ matches: mobile }), addEventListener() {} };
     const firestore = {
         collection: reference,
         runTransaction(write) {
@@ -127,7 +138,7 @@ function boot({ products = [], categories = [], coupons = [], settings = {}, reg
     };
     const sdkFirestore = Object.assign(() => firestore, { FieldValue: { serverTimestamp: () => 'server-time' } });
     const context = vm.createContext({
-        window, document, URL, crypto: webcrypto,
+        window, document, URL, crypto: webcrypto, AbortController, setTimeout, clearTimeout, fetch: fetchCep,
         localStorage: { getItem: () => JSON.stringify(cart), setItem() {} },
         sessionStorage: { getItem: key => session.get(key) ?? null, setItem: (key, value) => session.set(key, value),
             removeItem: key => session.delete(key) },
@@ -137,6 +148,7 @@ function boot({ products = [], categories = [], coupons = [], settings = {}, reg
     for (const path of ['../js/db.js', '../js/recebimento.js', '../js/pedidos.js', '../../contact.js', '../../store.js']) {
         vm.runInContext(readFileSync(require.resolve(path), 'utf8'), context, { filename: path });
     }
+    documentEvents.get('DOMContentLoaded')?.();
     return {
         el, contact: window.LEME_CONTACT, orders, session, api: window.DB.pedidos, finance: window.DB.contas,
         product(id) { return snapshot('produtos/' + id).data(); },
@@ -161,6 +173,45 @@ const pickupDay = new Date(Date.now() + 21 * 60 * 60 * 1000);
 if (pickupDay.getUTCDay() === 0) pickupDay.setUTCDate(pickupDay.getUTCDate() + 1);
 const pickupDate = pickupDay.toISOString().slice(0, 10);
 const retirada = pickupDate + ' 09:00';
+
+test('adding a product opens the mobile cart and brings the desktop cart into view', async () => {
+    for (const mobile of [true, false]) {
+        const state = boot({ products: [shirt], mobile });
+        const { el } = state;
+        await flush();
+        const productForm = el('products').children[0].children.find(node => node.tag === 'form');
+        const quantity = productForm.children[0].children[0].children[1];
+        const addButton = productForm.children[2];
+        const dialog = el('cartDialog');
+        const event = { preventDefault() {} };
+        quantity.valueAsNumber = 5;
+        productForm.events.submit(event);
+        assert.equal(dialog.open, false);
+        assert.equal(el('cartCount').textContent, 0);
+
+        quantity.valueAsNumber = 1;
+        productForm.events.submit(event);
+        assert.equal(el('cartCount').textContent, 1);
+        assert.equal(el('cartTitle').focused, true);
+        assert.equal(dialog.open, mobile);
+        if (!mobile) {
+            assert.equal(el('carrinho').scrolledIntoView, true);
+            continue;
+        }
+
+        assert.equal(dialog.children[0], el('carrinho'));
+        await submitOrder(state);
+        el('checkoutName').value = 'Cliente';
+        el('closeCart').events.click();
+        assert.equal(dialog.open, false);
+        assert.equal(addButton.focused, true);
+        const shortcut = el('cartShortcut');
+        shortcut.events.click({ ...event, currentTarget: shortcut });
+        assert.equal(dialog.open, true);
+        assert.match(el('checkoutStepTitle').textContent, /Etapa 2 de 3/);
+        assert.equal(el('checkoutName').value, 'Cliente');
+    }
+});
 
 test('cart updates admin coupons live and keeps discounts in the order and WhatsApp message', async () => {
     const coupon = { id: 'promo', codigo: 'LEME10', tipo: 'percentual', valor: 10, minimo: 100, ativo: true };
@@ -294,6 +345,65 @@ test('a prepared WhatsApp link follows the phone saved in the admin panel', asyn
     assert.equal(link.href, undefined);
 });
 
+test('the floating WhatsApp button follows the store setting and phone in real time', async () => {
+    const { el, publish, fail } = boot({ settings: { zapFlutuante: false } });
+    await flush();
+    const link = el('floatingWhatsApp');
+    assert.equal(link.hidden, true);
+    assert.equal(link.href, undefined);
+
+    publish('geral', [{ zapFlutuante: true, whatsapp: '+55 (85) 99999-0001' }]);
+    assert.equal(link.hidden, false);
+    assert.equal(link.href, 'https://wa.me/5585999990001');
+    publish('geral', [{ zapFlutuante: true, whatsapp: '5585999990002' }]);
+    assert.equal(link.href, 'https://wa.me/5585999990002');
+
+    publish('geral', [{ zapFlutuante: false, whatsapp: '5585999990002' }]);
+    assert.equal(link.hidden, true);
+    assert.equal(link.href, undefined);
+    publish('geral', [{ zapFlutuante: true, whatsapp: 'invalid' }]);
+    assert.equal(link.hidden, true);
+    assert.equal(link.href, undefined);
+    publish('geral', [{ whatsapp: '5585999990002' }]);
+    assert.equal(link.hidden, false);
+    fail('geral');
+    assert.equal(link.hidden, true);
+    assert.equal(link.href, undefined);
+});
+
+test('the floating WhatsApp button subscribes after deferred Firebase initialization', () => {
+    const link = Object.assign(new Element(), { hidden: true });
+    let start;
+    let subscriptions = 0;
+    const window = {};
+    vm.runInNewContext(readFileSync(require.resolve('../../contact.js'), 'utf8'), {
+        window,
+        document: {
+            getElementById: () => link,
+            addEventListener(name, callback) {
+                assert.equal(name, 'DOMContentLoaded');
+                start = callback;
+            }
+        }
+    });
+    window.DB = {
+        configurado: true,
+        config: {
+            observar(emit) {
+                subscriptions++;
+                emit({ zapFlutuante: true, whatsapp: '5585999990001' });
+            }
+        }
+    };
+    assert.equal(link.hidden, true);
+    start();
+    assert.equal(link.href, 'https://wa.me/5585999990001');
+    let received;
+    window.LEME_CONTACT.observeSettings(settings => { received = settings; });
+    assert.equal(received.zapFlutuante, true);
+    assert.equal(subscriptions, 1);
+});
+
 test('product cards follow the WhatsApp toggle and phone without replacing the card', async () => {
     const state = boot({ products: [shirt], settings: { mostrarZapProdutos: false } });
     await flush();
@@ -399,6 +509,15 @@ function fillReceiving(state) {
     state.el('checkoutPickupTime').value = '09:00';
 }
 
+function fillAddress(state, street = 'Rua do teste') {
+    state.el('checkoutCep').value = '60000-000';
+    state.el('checkoutAddress').value = street;
+    state.el('checkoutAddressNumber').value = '25';
+    state.el('checkoutNeighborhood').value = 'Bairro do teste';
+    state.el('checkoutCity').value = 'Fortaleza';
+    state.el('checkoutState').value = 'CE';
+}
+
 const submitOrder = state => state.el('checkoutForm').events.submit({ preventDefault() {} });
 const orderCount = state => [...state.orders.keys()].filter(path => path.startsWith('pedidos/')).length;
 
@@ -426,7 +545,7 @@ test('checkout advances through three steps, preserves input and shows the selec
     await submitOrder(state);
     assert.match(el('checkoutStatus').textContent, /nome e telefone/);
     fillReceiving(state);
-    el('checkoutAddress').value = 'Rua do teste';
+    fillAddress(state);
     await submitOrder(state);
     assert.match(el('checkoutStatus').textContent, /região/);
     el('checkoutRegion').value = 'centro';
@@ -435,13 +554,16 @@ test('checkout advances through three steps, preserves input and shows the selec
     assert.match(el('checkoutStepTitle').textContent, /Etapa 3 de 3/);
     assert.equal(el('checkout').textContent, 'Registrar pedido');
     assert.match(el('checkoutReviewItems').children[0].textContent, /2× Camisa/);
-    assert.match(el('checkoutReviewDelivery').textContent, /Rua do teste.*Centro/);
+    assert.match(el('checkoutReviewDelivery').textContent, /Rua do teste, 25.*Fortaleza\/CE.*CEP 60000-000.*Centro/);
     assert.match(el('total').textContent, /118,00/);
     assert.equal(orderCount(state), 0);
     el('checkoutPayment').value = 'pix';
     el('checkoutPayment').events.change();
     assert.match(el('total').textContent, /110,50/);
-    el('checkoutBack').events.click();
+    el('editCheckoutAddress').events.click();
+    assert.match(el('checkoutStepTitle').textContent, /Etapa 2 de 3/);
+    assert.equal(el('checkoutCep').focused, true);
+    assert.equal(el('checkoutAddressNumber').value, '25');
     el('checkoutBack').events.click();
     assert.equal(el('checkoutCartStep').hidden, false);
     await submitOrder(state);
@@ -454,6 +576,71 @@ test('checkout advances through three steps, preserves input and shows the selec
     assert.equal(orderCount(state), 1);
     assert.equal(el('checkoutForm').hidden, true);
     assert.equal(el('checkoutReceipt').hidden, false);
+});
+
+test('CEP lookup fills the delivery address, updates the quote, and respects regional ambiguity', async () => {
+    const settings = { ...orderSettings, entregaAtiva: true, retiradaAtiva: false };
+    const pending = [];
+    const fetchCep = (url, options) => new Promise(resolve => pending.push({ url, options, resolve }));
+    const centro = { nome: 'Centro', valor: 18, prazo: '2 dias' };
+    const state = boot({ settings, products: [shirt], cart: [cartItem], regions: { centro }, fetchCep });
+    const { el, publish } = state;
+    await flush();
+    await submitOrder(state);
+    fillReceiving(state);
+    const cep = el('checkoutCep');
+    const lookup = el('lookupCheckoutCep').events.click;
+    cep.value = '600';
+    await lookup();
+    assert.equal(pending.length, 0);
+    assert.match(el('checkoutCepStatus').textContent, /8 dígitos/);
+
+    cep.value = '60000111';
+    cep.events.input();
+    const first = lookup();
+    cep.value = '60000222';
+    cep.events.input();
+    assert.equal(pending[0].options.signal.aborted, true);
+    const second = lookup();
+    assert.equal(pending[1].url, 'https://viacep.com.br/ws/60000222/json/');
+    assert.equal(pending[1].options.credentials, 'omit');
+    assert.equal(pending[1].options.referrerPolicy, 'no-referrer');
+    el('checkoutAddressNumber').value = '25';
+    pending[1].resolve({ ok: true, json: async () => ({
+        logradouro: 'Rua nova', bairro: 'Centro', localidade: 'Fortaleza', uf: 'CE'
+    }) });
+    await second;
+    pending[0].resolve({ ok: true, json: async () => ({ logradouro: 'Rua antiga' }) });
+    await first;
+    assert.equal(el('checkoutAddress').value, 'Rua nova');
+    assert.equal(el('checkoutAddressNumber').value, '25');
+    assert.equal(el('checkoutRegion').value, 'centro');
+    assert.match(el('checkoutRegionStatus').textContent, /sugerida pelo bairro/);
+    assert.match(el('cartShipping').textContent, /18,00.*2 dias/);
+    assert.equal(el('checkoutReceivingStep').hidden, false);
+
+    publish('fretes', [{ regioes: { centro, outro: { ...centro, valor: 12 } } }]);
+    assert.equal(el('checkoutRegion').value, '');
+    el('checkoutRegion').value = 'outro';
+    el('checkoutRegion').events.change();
+    assert.match(el('cartShipping').textContent, /12,00/);
+    await submitOrder(state);
+    assert.match(el('checkoutReviewDelivery').textContent, /Rua nova, 25.*CEP 60000-222/);
+});
+
+test('an unavailable CEP lookup leaves manual delivery available', async () => {
+    const state = boot({ settings: { ...orderSettings, entregaAtiva: true, retiradaAtiva: false },
+        products: [shirt], cart: [cartItem], fetchCep: async () => { throw new Error('offline'); } });
+    const { el } = state;
+    await flush();
+    await submitOrder(state);
+    fillReceiving(state);
+    fillAddress(state);
+    await el('lookupCheckoutCep').events.click();
+    assert.match(el('checkoutCepStatus').textContent, /manual/);
+    assert.equal(el('checkoutAddress').value, 'Rua do teste');
+    await submitOrder(state);
+    assert.match(el('checkoutStepTitle').textContent, /Etapa 3 de 3/);
 });
 
 test('shipping and minimum purchase update in an open cart before Pix discount', async () => {
@@ -491,7 +678,7 @@ test('cash change is optional and uses the order total after discounts and shipp
     assert.equal(el('checkoutChangeField').hidden, true);
     await submitOrder(state);
     fillReceiving(state);
-    el('checkoutAddress').value = 'Rua do teste';
+    fillAddress(state);
     el('checkoutRegion').value = 'centro';
     await submitOrder(state);
     el('checkoutPayment').value = 'dinheiro';
@@ -544,14 +731,14 @@ test('registers a single new order with private customer data before offering Wh
     const state = await readyCheckout({ ...orderSettings, entregaAtiva: true, retiradaAtiva: false }, { review: false });
     await submitOrder(state);
     assert.equal(orderCount(state), 0, 'delivery requires an address');
-    state.el('checkoutAddress').value = 'Endereco privado';
+    fillAddress(state, 'Endereco privado');
     await submitOrder(state);
     await Promise.all([submitOrder(state), submitOrder(state)]);
     await flush();
     assert.equal(orderCount(state), 1);
     const [order] = [...state.orders].filter(([path]) => path.startsWith('pedidos/')).map(([, value]) => value);
     assert.deepEqual(order.cliente, { nome: 'Nome privado', telefone: '85999001234' });
-    assert.equal(order.endereco, 'Endereco privado');
+    assert.equal(order.endereco, 'Endereco privado, 25 · Bairro do teste · Fortaleza/CE · CEP 60000-000');
     assert.equal(order.status, 'novo');
     assert.equal(order.estoqueBaixado, false);
     assert.equal(state.product('shirt').estoque, 4);

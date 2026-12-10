@@ -914,6 +914,72 @@ main {
    color: #8e7961
 }
 
+.cart-heading-actions {
+   display: flex;
+   align-items: center;
+   gap: 10px;
+}
+
+.cart-close {
+   display: none;
+}
+
+.cart-dialog {
+   position: fixed;
+   inset: auto 0 0;
+   width: min(100%, 540px);
+   max-width: none;
+   max-height: min(90vh, 740px);
+   max-height: min(90dvh, 740px);
+   margin: 0 auto;
+   padding: 0;
+   border: 0;
+   border-radius: 20px 20px 0 0;
+   background: var(--theme-panel, #fff);
+   color: var(--theme-text, #24221f);
+   overflow-y: auto;
+   overscroll-behavior: contain;
+   scroll-padding-top: 76px;
+}
+
+.cart-dialog::backdrop {
+   background: rgb(32 25 18 / .54);
+}
+
+.leme-store:has(.cart-dialog[open]) {
+   overflow: hidden;
+}
+
+.cart-dialog .cart {
+   position: static;
+   max-height: none;
+   overflow: visible;
+   border: 0;
+   padding: 16px 18px max(18px, env(safe-area-inset-bottom));
+}
+
+.cart-dialog .cart-heading {
+   position: sticky;
+   top: 0;
+   z-index: 2;
+   gap: 8px;
+   margin: -16px -18px 12px;
+   padding: 12px 18px;
+   background: var(--theme-panel, #fff);
+   border-bottom: 1px solid var(--theme-border, #e9e1d5);
+}
+
+.cart-dialog .cart-heading h2 {
+   margin: 4px 0 0;
+   font-size: 22px;
+}
+
+.cart-dialog .cart-close {
+   display: inline-block;
+   min-height: 44px;
+   padding: 8px 12px;
+}
+
 .cart #cart,
 .cart #total,
 #cartEmpty {
@@ -941,6 +1007,54 @@ main {
    margin: 0;
    padding: 0;
    border: 0;
+}
+
+.checkout-address {
+   min-width: 0;
+   margin: 0 0 12px;
+   border: 1px solid var(--theme-border, #e9e1d5);
+   border-radius: 8px;
+   padding: 10px;
+}
+
+.checkout-address legend {
+   padding: 0 5px;
+   font-size: 13px;
+   font-weight: 700;
+}
+
+.checkout-address label {
+   display: block;
+   min-width: 0;
+}
+
+.checkout-cep {
+   display: flex;
+   flex-wrap: wrap;
+   align-items: center;
+   gap: 6px;
+}
+
+.checkout-cep input {
+   flex: 1 1 100px;
+   min-width: 0;
+   margin: 6px 0;
+}
+
+.checkout-cep button,
+.checkout-edit-address {
+   min-height: 44px;
+}
+
+.checkout-address-row {
+   display: grid;
+   grid-template-columns: repeat(2, minmax(0, 1fr));
+   align-items: end;
+   gap: 8px;
+}
+
+#checkoutReviewDelivery {
+   overflow-wrap: anywhere;
 }
 
 #checkoutStepTitle {

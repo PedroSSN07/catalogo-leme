@@ -178,8 +178,8 @@ window.Admin.modulos.push((A) => {
     };
 
     $("#tab-config").innerHTML = `
-      <div class="cab"><h1>Configurações do site</h1><div class="menu-site" id="menu-site">
-        <button type="button" class="btn" id="site-btn" aria-haspopup="menu" aria-expanded="false"><i class="fa-solid fa-globe"></i> Site <i class="fa-solid fa-chevron-down"></i></button>
+      <div class="cab cfg-cab"><h1>Configurações do site</h1><div class="menu-site" id="menu-site">
+        <button type="button" class="btn" id="site-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="site-menu"><i class="fa-solid fa-globe"></i> Site <i class="fa-solid fa-chevron-down"></i></button>
         <div class="menu-pop" id="site-menu" role="menu" hidden>
           <button type="button" role="menuitem" data-site="qr"><i class="fa-solid fa-qrcode"></i> QR Code</button>
           <button type="button" role="menuitem" data-site="copiar"><i class="fa-regular fa-copy"></i> Copiar link</button>

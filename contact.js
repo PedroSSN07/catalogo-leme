@@ -2,10 +2,12 @@ window.LEME_CONTACT = (() => {
     let phone;
     let phoneRequest;
     let observing = false;
+    let latestSettings;
     let displaySettings;
     let settingsUnavailable;
     const pending = new WeakMap();
     const prepared = new Map();
+    const floatingLink = document.getElementById('floatingWhatsApp');
 
     function readPhone(settings) {
         const number = String(settings.whatsapp ?? '').replace(/\D/g, '');
@@ -14,6 +16,17 @@ window.LEME_CONTACT = (() => {
 
     function linkFor(number, message) {
         return 'https://wa.me/' + number + '?text=' + encodeURIComponent(message);
+    }
+
+    function renderFloatingLink(settings) {
+        if (!floatingLink) return;
+        if (settings?.zapFlutuante === true && phone) {
+            floatingLink.href = 'https://wa.me/' + phone;
+            floatingLink.hidden = false;
+        } else {
+            floatingLink.hidden = true;
+            floatingLink.removeAttribute('href');
+        }
     }
 
     function updatePhone(number) {
@@ -31,11 +44,15 @@ window.LEME_CONTACT = (() => {
     function startObserving() {
         if (observing) return;
         window.DB.config.observar(settings => {
+            latestSettings = settings;
             updatePhone(readPhone(settings));
+            renderFloatingLink(settings);
             displaySettings?.(settings, phone);
         }, () => {
             observing = false;
+            latestSettings = undefined;
             updatePhone(undefined);
+            renderFloatingLink();
             settingsUnavailable?.();
         });
         observing = true;
@@ -45,7 +62,8 @@ window.LEME_CONTACT = (() => {
         displaySettings = render;
         settingsUnavailable = onError;
         try {
-            if (window.DB?.configurado) startObserving();
+            if (latestSettings) render?.(latestSettings, phone);
+            else if (window.DB?.configurado) startObserving();
             else settingsUnavailable?.();
         } catch {
             settingsUnavailable?.();
@@ -94,6 +112,16 @@ window.LEME_CONTACT = (() => {
                 button.removeAttribute('aria-busy');
             }
         }
+    }
+
+    if (floatingLink) {
+        document.addEventListener('DOMContentLoaded', () => {
+            try {
+                if (window.DB?.configurado) startObserving();
+            } catch {
+                renderFloatingLink();
+            }
+        }, { once: true });
     }
 
     return { clearLink, prepareLink, observeSettings, linkFor };

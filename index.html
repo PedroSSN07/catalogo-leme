@@ -16,6 +16,7 @@
         rel="stylesheet">
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="theme.css">
+    <link rel="stylesheet" href="floating-whatsapp.css">
 </head>
 
 <body class="leme-store">
@@ -37,7 +38,7 @@
             <a href="nova-loja/acompanhar.html" class="tracking-shortcut" aria-label="Acompanhar pedido">
                 <span class="tracking-label">Acompanhar pedido</span><span class="tracking-label-compact" aria-hidden="true">Rastrear</span>
             </a>
-            <a href="#carrinho" class="cart-shortcut" aria-label="Ver carrinho">Sacola <span id="cartCount">0</span></a>
+            <a href="#carrinho" id="cartShortcut" class="cart-shortcut" aria-label="Ver sacola">Sacola <span id="cartCount">0</span></a>
             <button id="storeMenuToggle" class="menu-toggle" type="button" aria-label="Menu" aria-expanded="false"
                 aria-controls="storeNavigation">
                 <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7"
@@ -76,9 +77,8 @@
                 <h1>Peças únicas.<br><em>Com significado.</em></h1>
                 <p>Camisas, azulejos, canecas, bolsas, brindes e presentes personalizados para transformar ideias e
                     momentos em algo especial.</p>
-                <div class="hero-actions"><a class="btn" href="#produtos">Explorar coleção <span
-                            aria-hidden="true">↗</span></a><a class="text-link" href="#personalizar">Criar meu
-                        personalizado ↗</a></div>
+                <div class="hero-actions"><a class="btn" href="#produtos">Explorar coleção <span class="link-arrow" aria-hidden="true"></span></a><a class="text-link" href="#personalizar">Criar meu
+                        personalizado <span class="link-arrow" aria-hidden="true"></span></a></div>
                 <div class="hero-foot">Sob encomenda <span>✦</span> Feito para você <span>✦</span> Com carinho</div>
             </div>
             <div class="hero-art" aria-hidden="true">
@@ -105,10 +105,10 @@
     <section class="editorial-strip" aria-label="Destaques LEME"><a href="#produtos"
             class="editorial-card editorial-one"><span class="editorial-tag">NOVA COLEÇÃO</span><span
                 class="editorial-title">Peças que contam<br><em>a sua história.</em></span><span
-                class="editorial-action">Explorar catálogo ↗</span><span class="editorial-symbol">✦</span></a><a
+                class="editorial-action">Explorar catálogo <span class="link-arrow" aria-hidden="true"></span></span><span class="editorial-symbol">✦</span></a><a
             href="#personalizar" class="editorial-card editorial-two"><span
                 class="editorial-tag">PERSONALIZAÇÃO</span><span class="editorial-title">Do seu jeito.<br><em>Com a sua
-                    essência.</em></span><span class="editorial-action">Criar minha peça ↗</span><img
+                    essência.</em></span><span class="editorial-action">Criar minha peça <span class="link-arrow" aria-hidden="true"></span></span><img
                 src="assets/leme-logo.png" data-dark-src="assets/leme-logo-dark.png" alt="" class="editorial-logo"
                 loading="lazy" /></a></section>
     <section class="curated-nav" aria-label="Explore por interesse">
@@ -116,11 +116,11 @@
             <h2>Descubra a <em>LEME</em></h2>
         </div>
         <div class="curated-links"><a href="#produtos"><span class="curated-icon">✧</span><strong>Moda &
-                    camisas</strong><small>Peças que expressam você</small><span class="curated-arrow">↗</span></a><a
+                    camisas</strong><small>Peças que expressam você</small><span class="curated-arrow link-arrow" aria-hidden="true"></span></a><a
                 href="#presentes"><span class="curated-icon">♡</span><strong>Presentes & afeto</strong><small>Detalhes
-                    que emocionam</small><span class="curated-arrow">↗</span></a><a href="#personalizar"><span
+                    que emocionam</small><span class="curated-arrow link-arrow" aria-hidden="true"></span></a><a href="#personalizar"><span
                     class="curated-icon">✦</span><strong>Crie com a LEME</strong><small>Personalização sob
-                    medida</small><span class="curated-arrow">↗</span></a></div>
+                    medida</small><span class="curated-arrow link-arrow" aria-hidden="true"></span></a></div>
     </section>
 
     <main>
@@ -138,32 +138,32 @@
                 <h2 id="gift-title">Pequenos detalhes.<br><em>Grandes significados.</em></h2>
                 <p>Além de vestir histórias, agora criamos presentes, lembranças e brindes que fazem parte de momentos
                     especiais — para pessoas, festas e marcas.</p><a href="#personalizar" class="gift-cta">Solicitar um
-                    personalizado ↗</a>
+                    personalizado <span class="link-arrow" aria-hidden="true"></span></a>
             </div>
             <div class="gift-categories">
                 <a class="gift-card" href="#personalizar" data-gift-request="Azulejos personalizados">
                     <span class="gift-art tile-art" aria-hidden="true"><span>L</span></span>
-                    <span class="gift-copy"><strong>Azulejos personalizados</strong><b aria-hidden="true">Personalizar ↗</b></span>
+                    <span class="gift-copy"><strong>Azulejos personalizados</strong><b aria-hidden="true">Personalizar <span class="link-arrow" aria-hidden="true"></span></b></span>
                 </a>
                 <a class="gift-card" href="#personalizar" data-gift-request="Canecas personalizadas">
                     <span class="gift-art mug-art" aria-hidden="true"><span>Leme</span></span>
-                    <span class="gift-copy"><strong>Canecas personalizadas</strong><b aria-hidden="true">Personalizar ↗</b></span>
+                    <span class="gift-copy"><strong>Canecas personalizadas</strong><b aria-hidden="true">Personalizar <span class="link-arrow" aria-hidden="true"></span></b></span>
                 </a>
                 <a class="gift-card" href="#personalizar" data-gift-request="Mini bags">
                     <span class="gift-art bag-art" aria-hidden="true"><span>L</span></span>
-                    <span class="gift-copy"><strong>Mini bags</strong><b aria-hidden="true">Personalizar ↗</b></span>
+                    <span class="gift-copy"><strong>Mini bags</strong><b aria-hidden="true">Personalizar <span class="link-arrow" aria-hidden="true"></span></b></span>
                 </a>
                 <a class="gift-card" href="#personalizar" data-gift-request="Ecobags">
                     <span class="gift-art eco-art" aria-hidden="true"><span>L</span></span>
-                    <span class="gift-copy"><strong>Ecobags</strong><b aria-hidden="true">Personalizar ↗</b></span>
+                    <span class="gift-copy"><strong>Ecobags</strong><b aria-hidden="true">Personalizar <span class="link-arrow" aria-hidden="true"></span></b></span>
                 </a>
                 <a class="gift-card" href="#personalizar" data-gift-request="Chaveiros">
                     <span class="gift-art key-art" aria-hidden="true">✦</span>
-                    <span class="gift-copy"><strong>Chaveiros</strong><b aria-hidden="true">Personalizar ↗</b></span>
+                    <span class="gift-copy"><strong>Chaveiros</strong><b aria-hidden="true">Personalizar <span class="link-arrow" aria-hidden="true"></span></b></span>
                 </a>
                 <a class="gift-card" href="#personalizar" data-gift-request="Lembrancinhas">
                     <span class="gift-art favor-art" aria-hidden="true"><span>✦</span></span>
-                    <span class="gift-copy"><strong>Lembrancinhas</strong><b aria-hidden="true">Personalizar ↗</b></span>
+                    <span class="gift-copy"><strong>Lembrancinhas</strong><b aria-hidden="true">Personalizar <span class="link-arrow" aria-hidden="true"></span></b></span>
                 </a>
             </div>
             <div class="gift-business">
@@ -172,7 +172,7 @@
                     <p>Brindes personalizados para equipes, clientes, eventos e ações especiais. Consulte modelos,
                         quantidades e possibilidades de personalização.</p>
                 </div><a href="#personalizar" data-gift-request="Brindes corporativos" class="btn">Solicitar orçamento
-                    de brindes ↗</a>
+                    de brindes <span class="link-arrow" aria-hidden="true"></span></a>
             </div>
             <p class="gift-disclaimer">Valores, modelos, quantidades mínimas e
                 disponibilidade são confirmados no orçamento.</p>
@@ -200,8 +200,12 @@
                 <aside class="cart" id="carrinho" tabindex="-1" aria-labelledby="cartTitle">
                     <div class="cart-heading">
                         <div><span class="eyebrow">SEUS ESCOLHIDOS</span>
-                            <h2 id="cartTitle">Minha sacola</h2>
-                        </div><span id="cartBadge">0 itens</span>
+                            <h2 id="cartTitle" tabindex="-1">Minha sacola</h2>
+                        </div>
+                        <div class="cart-heading-actions">
+                            <span id="cartBadge">0 itens</span>
+                            <button id="closeCart" class="cart-close" type="button">Fechar</button>
+                        </div>
                     </div>
                     <p id="cartEmpty">Nenhum item ainda.</p>
                     <form id="checkoutForm" novalidate hidden>
@@ -227,12 +231,30 @@
                                         <option value="">Carregando opções…</option>
                                     </select>
                                 </label>
-                                <label id="checkoutAddressField" hidden>Endereço de entrega
-                                    <textarea id="checkoutAddress" rows="2" autocomplete="street-address" maxlength="240" disabled></textarea>
-                                </label>
+                                <fieldset id="checkoutAddressField" class="checkout-address" disabled hidden>
+                                    <legend>Endereço de entrega</legend>
+                                    <label for="checkoutCep">CEP</label>
+                                    <div class="checkout-cep">
+                                        <input id="checkoutCep" inputmode="numeric" autocomplete="postal-code"
+                                            placeholder="00000-000" maxlength="9" aria-describedby="checkoutCepStatus" required>
+                                        <button id="lookupCheckoutCep" type="button">Buscar CEP</button>
+                                    </div>
+                                    <p id="checkoutCepStatus" class="muted payment-notice" role="status"></p>
+                                    <label>Rua ou avenida <input id="checkoutAddress" autocomplete="address-line1" maxlength="100" required></label>
+                                    <div class="checkout-address-row">
+                                        <label>Número <input id="checkoutAddressNumber" maxlength="15" placeholder="S/N se necessário" required></label>
+                                        <label>Complemento (opcional) <input id="checkoutAddressExtra" autocomplete="address-line2" maxlength="60"></label>
+                                    </div>
+                                    <label>Bairro <input id="checkoutNeighborhood" autocomplete="address-level3" maxlength="55" required></label>
+                                    <div class="checkout-address-row">
+                                        <label>Cidade <input id="checkoutCity" autocomplete="address-level2" maxlength="55" required></label>
+                                        <label>UF <input id="checkoutState" autocomplete="address-level1" maxlength="2" autocapitalize="characters" required></label>
+                                    </div>
+                                </fieldset>
                                 <label id="checkoutRegionField" hidden>Região de entrega
-                                    <select id="checkoutRegion" disabled></select>
+                                    <select id="checkoutRegion" aria-describedby="checkoutRegionStatus" disabled></select>
                                 </label>
+                                <p id="checkoutRegionStatus" class="muted payment-notice" role="status"></p>
                                 <p id="checkoutDeliveryNotice" class="muted payment-notice" hidden></p>
                                 <div id="checkoutPickupFields" hidden>
                                     <label>Data da retirada <input id="checkoutPickupDate" type="date" disabled></label>
@@ -255,6 +277,7 @@
                                 </div>
                                 <ul id="checkoutReviewItems" class="checkout-review-items"></ul>
                                 <p id="checkoutReviewDelivery" class="payment-notice"></p>
+                                <button id="editCheckoutAddress" class="checkout-edit-address" type="button" hidden>Editar endereço</button>
                             </div>
                             <div class="checkout-footer">
                                 <p id="cartShipping" class="muted payment-notice" role="status" hidden></p>
@@ -274,15 +297,16 @@
                     <button id="checkoutRetry" class="checkout-btn" type="button" hidden>Verificar pedido pendente</button>
                     <div id="checkoutReceipt" hidden>
                         <p id="checkoutConfirmation" role="status" tabindex="-1"></p>
-                        <a id="checkoutTracking" class="btn whatsapp-link">Acompanhar pedido ↗</a>
+                        <a id="checkoutTracking" class="btn whatsapp-link">Acompanhar pedido <span class="link-arrow" aria-hidden="true"></span></a>
                         <p id="checkoutWhatsStatus" role="status"></p>
                         <a id="checkoutLink" class="btn whatsapp-link" target="_blank" rel="noopener noreferrer"
-                            hidden>Abrir WhatsApp ↗</a>
+                            hidden>Abrir WhatsApp <span class="link-arrow" aria-hidden="true"></span></a>
                         <button id="checkoutWhatsButton" class="checkout-btn" type="button">Preparar mensagem do WhatsApp</button>
                     </div>
                     <p id="cartStatus" role="status"></p>
                     <p class="muted cart-note">Pagamento, disponibilidade e entrega são confirmados no atendimento.</p>
                 </aside>
+                <dialog id="cartDialog" class="cart-dialog" aria-labelledby="cartTitle"></dialog>
             </div>
         </section>
         <section class="section fitting-promo" style="text-align:center;padding:64px 20px"><span
@@ -291,7 +315,7 @@
                 <em>do seu jeito.</em>
             </h2>
             <p>Escolha o modelo, a cor e posicione sua estampa na frente ou nas costas.</p><a class="btn"
-                href="provador.html" style="display:inline-block;margin-top:20px">Abrir provador de camisas ↗</a>
+                href="provador.html" style="display:inline-block;margin-top:20px">Abrir provador de camisas <span class="link-arrow" aria-hidden="true"></span></a>
         </section>
         <section class="custom-section" id="personalizar">
             <div class="custom-intro"><span class="eyebrow">FEITO SÓ PARA VOCÊ</span>
@@ -335,14 +359,14 @@
                 </div>
                 <p id="customStatus" role="status"></p>
                 <a id="customLink" class="btn whatsapp-link" target="_blank" rel="noopener noreferrer" hidden>Abrir
-                    WhatsApp ↗</a>
+                    WhatsApp <span class="link-arrow" aria-hidden="true"></span></a>
             </form>
         </section>
         <section class="signature-banner">
             <div><span class="eyebrow">LEME · PROPÓSITO QUE DIRECIONA</span>
                 <h2>Mais do que vestir.<br><em>É sobre expressar quem você é.</em></h2>
                 <p>Uma marca para transformar ideias em peças cheias de significado.</p><a href="#personalizar"
-                    class="btn">Criar algo especial ↗</a>
+                    class="btn">Criar algo especial <span class="link-arrow" aria-hidden="true"></span></a>
             </div><img src="assets/leme-assinatura.png" data-dark-src="assets/leme-assinatura-dark.png"
                 alt="Logo LEME, propósito que direciona" loading="lazy" />
         </section>
@@ -385,7 +409,7 @@
                 <p id="storeHoursBlock" hidden><strong>Horário de funcionamento</strong><br><span id="storeHours"></span></p>
                 <iframe id="storeMap" class="store-map" title="Mapa da localização da loja" loading="lazy"
                     referrerpolicy="strict-origin-when-cross-origin" hidden></iframe>
-                <a id="storeMapLink" href="https://www.google.com/maps/" target="_blank" rel="noopener noreferrer" hidden>Abrir no Google Maps ↗</a>
+                <a id="storeMapLink" href="https://www.google.com/maps/" target="_blank" rel="noopener noreferrer" hidden>Abrir no Google Maps <span class="link-arrow" aria-hidden="true"></span></a>
             </section>
         </div>
     </main>
@@ -405,6 +429,11 @@
         </div>
         <div class="copyright">© LEME · Feito com carinho.</div>
     </footer>
+    <a id="floatingWhatsApp" class="floating-whatsapp" target="_blank" rel="noopener noreferrer"
+        aria-label="Falar no WhatsApp" hidden>
+        <img src="assets/whatsapp.svg" width="26" height="26" alt="">
+    </a>
+
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
     <script src="nova-loja/firebase-config.js"></script>

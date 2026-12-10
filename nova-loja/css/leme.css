@@ -27,8 +27,12 @@ html[data-theme="dark"] {
 html[data-theme="dark"] .link-btn { color: #e3b665; }
 html[data-theme="dark"] .card img { background: #f6f3ec; }
 .login { background: radial-gradient(ellipse at 70% 20%,#bd873530,transparent 55%),#191610; }
-.side { background: #211b13; color: #faf3e6; }
+.side { background: #211b13; color: #faf3e6; border-right-color: #5b4b36; }
+.side .side-toggle { color: inherit; }
+.side button:hover, .side a:hover, .side .side-toggle:hover { background: #3b2f23; color: inherit; }
 .side nav button.ativo { background: #f4dfb4; color: #382a18; }
+.side button:focus-visible, .side a:focus-visible { outline-color: #d7a44c; }
+.side-foot { border-top-color: #5b4b36; }
 @media (max-width:760px) {
   .hero:not(.hero--banner) { min-height: 0; }
   .hero:not(.hero--banner) .hero-inner { padding: 30px 24px 86px; }

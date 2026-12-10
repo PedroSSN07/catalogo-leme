@@ -1,11 +1,12 @@
 // Mantém em cache apenas os arquivos estáticos necessários ao acompanhamento.
 // A autenticação, o painel e o Firebase sempre usam a rede.
 const PREFIXO_CACHE = "leme-nova-loja-";
-const VERSAO = PREFIXO_CACHE + "v20";
+const VERSAO = PREFIXO_CACHE + "v22";
 const BASE = [
   "acompanhar.html", "css/style.css", "css/splash.css",
   "js/db.js", "js/acompanhar.js", "js/pwa.js", "js/splash.js",
-  "firebase-config.js", "icons/icon-192.png",
+  "firebase-config.js", "../assets/leme-favicon.png",
+  "../contact.js", "../floating-whatsapp.css", "../assets/whatsapp.svg",
   "css/experience.css", "js/preferences.js", "css/leme.css",
 ];
 const ARQUIVOS = new Set(BASE.map((arquivo) => new URL(arquivo, self.registration.scope).pathname));

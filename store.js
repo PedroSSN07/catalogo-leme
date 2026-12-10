@@ -10,9 +10,24 @@ const maxOrderLines = window.DB.pedidos.limiteItens;
 const categorySelect = el('catalogCategory');
 const categoryChips = el('catalogChips');
 const cartLink = el('checkoutLink');
+const cartPanel = el('carrinho');
+const cartDialog = el('cartDialog');
+const cartShortcut = el('cartShortcut');
+const mobileCart = window.matchMedia('(max-width: 1000px)');
 const paymentSelect = el('checkoutPayment');
 const deliverySelect = el('checkoutDelivery');
 const regionSelect = el('checkoutRegion');
+const cepInput = el('checkoutCep');
+const cepButton = el('lookupCheckoutCep');
+const addressFields = {
+    logradouro: el('checkoutAddress'),
+    numero: el('checkoutAddressNumber'),
+    complemento: el('checkoutAddressExtra'),
+    bairro: el('checkoutNeighborhood'),
+    localidade: el('checkoutCity'),
+    uf: el('checkoutState')
+};
+const cepAddressKeys = ['logradouro', 'bairro', 'localidade', 'uf'];
 const pickupDate = el('checkoutPickupDate');
 const pickupTime = el('checkoutPickupTime');
 const receiving = window.DB.recebimento;
@@ -54,6 +69,11 @@ let orderBusy = false;
 let pendingOrder = readPendingOrder();
 let receiptMessage = '';
 let checkoutStep = 0;
+let cartOpener;
+let cepRequest;
+let filledCep = '';
+const autofilledAddress = new Map();
+let suggestedRegion = '';
 
 function readCart() {
     try {
@@ -200,6 +220,26 @@ function cartValidation() {
     return '';
 }
 
+function openCart(trigger) {
+    if (mobileCart.matches && typeof cartDialog.showModal === 'function') {
+        if (cartDialog.open) return;
+        cartOpener = trigger;
+        cartDialog.append(cartPanel);
+        cartDialog.showModal();
+        cartDialog.scrollTop = 0;
+    } else {
+        cartPanel.scrollTop = 0;
+        cartPanel.scrollIntoView({ block: 'nearest' });
+    }
+    el('cartTitle').focus({ preventScroll: true });
+}
+
+function openCartFromLink(event) {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    openCart(event.currentTarget);
+}
+
 function renderCart() {
     invalidateCheckout();
     const list = el('cart');
@@ -341,6 +381,108 @@ function shippingQuote(subtotal) {
     return receiving.cotar(deliverySettings, deliveryRegions || {}, method, regionSelect.value, subtotal);
 }
 
+function readCep() {
+    const value = cepInput.value.trim();
+    return /^\d{5}-?\d{3}$/.test(value) ? value.replace('-', '') : '';
+}
+
+function formatAddress() {
+    const value = key => addressFields[key].value.trim();
+    const cep = readCep();
+    return [
+        [value('logradouro'), value('numero')].filter(Boolean).join(', '),
+        value('complemento'),
+        value('bairro'),
+        [value('localidade'), value('uf').toUpperCase()].filter(Boolean).join('/'),
+        cep && 'CEP ' + cep.slice(0, 5) + '-' + cep.slice(5)
+    ].filter(Boolean).join(' · ');
+}
+
+function suggestDeliveryRegion() {
+    const status = el('checkoutRegionStatus');
+    if (deliverySelect.value !== 'entrega' || (regionSelect.value && regionSelect.value !== suggestedRegion)) {
+        status.textContent = '';
+        return;
+    }
+    const neighborhood = searchKey(addressFields.bairro.value);
+    const matches = Object.entries(deliveryRegions ?? {}).filter(([, region]) =>
+        neighborhood && searchKey(region.nome) === neighborhood);
+    suggestedRegion = matches.length === 1 ? matches[0][0] : '';
+    regionSelect.value = suggestedRegion;
+    status.textContent = suggestedRegion ? 'Região sugerida pelo bairro. Confira antes de avançar.' : '';
+}
+
+function cancelCepLookup() {
+    cepRequest?.controller.abort();
+    cepRequest = undefined;
+    cepButton.disabled = false;
+}
+
+function updateCepInput() {
+    const cep = readCep();
+    if (cepRequest?.cep === cep || (filledCep && cep === filledCep && !cepRequest)) return;
+    cancelCepLookup();
+    el('checkoutCepStatus').textContent = '';
+    if (filledCep && filledCep !== cep) {
+        for (const [key, value] of autofilledAddress) {
+            if (addressFields[key].value === value) addressFields[key].value = '';
+        }
+        autofilledAddress.clear();
+        filledCep = '';
+    }
+    suggestDeliveryRegion();
+    updateCartTotals();
+}
+
+async function lookupCheckoutCep() {
+    if (deliverySelect.value !== 'entrega' || orderBusy || pendingOrder || cepRequest) return;
+    const status = el('checkoutCepStatus');
+    const cep = readCep();
+    if (!cep) {
+        status.textContent = 'Informe um CEP de 8 dígitos.';
+        return;
+    }
+    cepInput.value = cep.slice(0, 5) + '-' + cep.slice(5);
+    const request = { cep, controller: new AbortController() };
+    cepRequest = request;
+    cepButton.disabled = true;
+    status.textContent = 'Buscando endereço…';
+    const timeout = setTimeout(() => request.controller.abort(), 6000);
+    try {
+        const response = await fetch('https://viacep.com.br/ws/' + cep + '/json/', {
+            signal: request.controller.signal, credentials: 'omit', referrerPolicy: 'no-referrer'
+        });
+        if (!response.ok) throw new Error('CEP indisponível');
+        const data = await response.json();
+        if (cepRequest !== request || readCep() !== cep) return;
+        if (data.erro) {
+            status.textContent = 'CEP não encontrado. Confira o número ou preencha o endereço manualmente.';
+            return;
+        }
+        filledCep = cep;
+        for (const key of cepAddressKeys) {
+            const value = typeof data[key] === 'string' ? data[key].trim() : '';
+            const field = addressFields[key];
+            if (value && !field.value.trim()) {
+                field.value = value;
+                autofilledAddress.set(key, value);
+            }
+        }
+        status.textContent = 'Confira o endereço e complete os campos.';
+        invalidateCheckout();
+        suggestDeliveryRegion();
+        updateCartTotals();
+    } catch {
+        if (cepRequest === request) status.textContent = 'Busca de CEP indisponível. Preencha o endereço manualmente.';
+    } finally {
+        clearTimeout(timeout);
+        if (cepRequest === request) {
+            cepRequest = undefined;
+            cepButton.disabled = false;
+        }
+    }
+}
+
 function pickupLabel(slot) {
     const [date, time] = slot.split(' ');
     return date.split('-').reverse().join('/') + ' às ' + time + ' (horário de Fortaleza)';
@@ -354,10 +496,11 @@ function renderCheckoutReview(shipping) {
     }));
     const delivery = deliverySelect.value;
     const details = delivery === 'entrega'
-        ? [el('checkoutAddress').value.trim(), shipping?.regiao]
+        ? [formatAddress(), shipping?.regiao && 'Região: ' + shipping.regiao]
         : delivery === 'retirada' && pickupDate.value && pickupTime.value
             ? [pickupLabel(pickupDate.value + ' ' + pickupTime.value)] : [];
     el('checkoutReviewDelivery').textContent = [deliveryLabels[delivery], ...details].filter(Boolean).join(' · ');
+    el('editCheckoutAddress').hidden = delivery !== 'entrega';
 }
 
 function updatePickupTimes() {
@@ -373,14 +516,18 @@ function updatePickupTimes() {
 
 function updateReceivingFields() {
     const showAddress = deliverySelect.value === 'entrega';
-    el('checkoutAddressField').hidden = !showAddress;
-    const address = el('checkoutAddress');
+    const address = el('checkoutAddressField');
+    address.hidden = !showAddress;
     address.disabled = !showAddress;
-    address.required = showAddress;
+    if (!showAddress && cepRequest) {
+        cancelCepLookup();
+        el('checkoutCepStatus').textContent = '';
+    }
     const showRegion = showAddress && Object.keys(deliveryRegions ?? {}).length > 0;
     el('checkoutRegionField').hidden = !showRegion;
     regionSelect.disabled = !showRegion;
     regionSelect.required = showRegion;
+    suggestDeliveryRegion();
     const deliveryNotice = el('checkoutDeliveryNotice');
     deliveryNotice.textContent = deliverySettings?.entregaAviso || '';
     deliveryNotice.hidden = !showAddress || !deliveryNotice.textContent;
@@ -584,6 +731,7 @@ function productCard(product) {
     link.href = '#carrinho';
     link.textContent = 'Ver sacola';
     link.hidden = true;
+    link.addEventListener('click', openCartFromLink);
     feedback.append(status, link);
     form.append(fields, priceLabel, button, feedback);
     form.addEventListener('submit', event => {
@@ -610,6 +758,7 @@ function productCard(product) {
         status.textContent = saveCart() ? 'Adicionado à sacola.' : 'Adicionado à sacola nesta página.';
         link.hidden = false;
         renderCart();
+        openCart(button);
     });
     card.append(form);
     return card;
@@ -962,7 +1111,15 @@ function showOrderReceipt(attempt, message) {
     checkoutStep = 0;
     el('checkoutName').value = '';
     el('checkoutPhone').value = '';
-    el('checkoutAddress').value = '';
+    cancelCepLookup();
+    cepInput.value = '';
+    for (const field of Object.values(addressFields)) field.value = '';
+    filledCep = '';
+    autofilledAddress.clear();
+    regionSelect.value = '';
+    suggestedRegion = '';
+    el('checkoutCepStatus').textContent = '';
+    el('checkoutRegionStatus').textContent = '';
     changeInput.value = '';
     clearCoupon();
     pickupDate.value = '';
@@ -973,15 +1130,15 @@ function showOrderReceipt(attempt, message) {
     el('checkoutTracking').href = 'nova-loja/acompanhar.html?c=' + encodeURIComponent(attempt.codigo);
     el('checkoutReceipt').hidden = false;
     receiptMessage = message || 'Olá, LEME! Gostaria de confirmar o pedido #' + attempt.codigo + '.';
-    el('checkoutConfirmation').focus();
+    if (!mobileCart.matches || cartDialog.open) el('checkoutConfirmation').focus();
     void prepareOrderWhatsApp();
 }
 
-function goToCheckoutStep(step) {
+function goToCheckoutStep(step, focus = el('checkoutStepTitle')) {
     checkoutStep = step;
     invalidateCheckout();
     updateCartTotals();
-    el('checkoutStepTitle').focus();
+    focus.focus();
 }
 
 function checkoutReceivingError(name, phone, address) {
@@ -991,7 +1148,12 @@ function checkoutReceivingError(name, phone, address) {
         return 'Informe seu nome e telefone com DDD.';
     }
     if (delivery === 'entrega') {
-        if (!address) return 'Informe o endereço de entrega.';
+        if (!readCep()) return 'Informe um CEP de 8 dígitos.';
+        if (!['logradouro', 'numero', 'bairro', 'localidade'].every(key => addressFields[key].value.trim()) ||
+            !/^[a-z]{2}$/i.test(addressFields.uf.value.trim())) {
+            return 'Preencha rua, número, bairro, cidade e UF para a entrega.';
+        }
+        if (address.length > 240) return 'Reduza o endereço e o complemento para continuar.';
         if (!deliveryRegions) return 'Frete temporariamente indisponível. Tente novamente em instantes.';
         if (!shippingQuote(receiving.centavos(cartTotal()))) return 'Selecione uma região com frete disponível para continuar.';
     }
@@ -1010,7 +1172,7 @@ function submitCheckout(event) {
     }
     const name = el('checkoutName').value.trim();
     const phone = el('checkoutPhone').value.replace(/\D/g, '');
-    const address = el('checkoutAddress').value.trim();
+    const address = formatAddress();
     const error = checkoutReceivingError(name, phone, address);
     if (error) {
         if (checkoutStep !== 1) goToCheckoutStep(1);
@@ -1127,7 +1289,7 @@ for (const [service, symbol] of services) {
     title.textContent = service;
     const arrow = document.createElement('span');
     arrow.setAttribute('aria-hidden', 'true');
-    arrow.textContent = '↗';
+    arrow.className = 'link-arrow';
     const bottom = document.createElement('span');
     bottom.className = 'service-bottom';
     bottom.append(title, arrow);
@@ -1146,6 +1308,18 @@ el('clearFilters').addEventListener('click', () => {
     el('catalogSearch').focus();
 });
 el('retryCatalog').addEventListener('click', watchCatalog);
+cartShortcut.addEventListener('click', openCartFromLink);
+el('closeCart').addEventListener('click', () => cartDialog.close());
+cartDialog.addEventListener('click', event => {
+    if (event.target === cartDialog) cartDialog.close();
+});
+cartDialog.addEventListener('close', () => {
+    if (cartDialog.open) return;
+    cartDialog.before(cartPanel);
+    const target = cartOpener?.isConnected ? cartOpener : cartShortcut;
+    target.focus({ preventScroll: true });
+    cartOpener = undefined;
+});
 paymentSelect.addEventListener('change', () => {
     invalidateCheckout();
     updateCartTotals();
@@ -1159,7 +1333,22 @@ deliverySelect.addEventListener('change', () => {
     updateReceivingFields();
     updateCartTotals();
 });
-regionSelect.addEventListener('change', () => { invalidateCheckout(); updateCartTotals(); });
+regionSelect.addEventListener('change', () => {
+    suggestedRegion = '';
+    el('checkoutRegionStatus').textContent = '';
+    invalidateCheckout();
+    updateCartTotals();
+});
+cepInput.addEventListener('input', updateCepInput);
+cepInput.addEventListener('keydown', event => {
+    if (event.key === 'Enter' && !event.isComposing) {
+        event.preventDefault();
+        void lookupCheckoutCep();
+    }
+});
+cepButton.addEventListener('click', lookupCheckoutCep);
+addressFields.bairro.addEventListener('input', () => { suggestDeliveryRegion(); updateCartTotals(); });
+el('editCheckoutAddress').addEventListener('click', () => goToCheckoutStep(1, cepInput));
 pickupDate.addEventListener('change', () => { invalidateCheckout(); updatePickupTimes(); });
 pickupTime.addEventListener('change', invalidateCheckout);
 el('checkoutForm').addEventListener('submit', submitCheckout);

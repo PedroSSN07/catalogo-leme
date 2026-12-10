@@ -13,7 +13,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     history.replaceState(null, '', url.pathname + url.search + url.hash);
   };
 
-  const carregarConfig = DB.config.obter().then((c) => {
+  const carregarConfig = new Promise(resolve => window.LEME_CONTACT.observeSettings(resolve, () => resolve(null))).then((c) => {
+    if (!c) return null;
     DB.aplicarTema(c);
     $("#logo-nome").textContent = c.nomeLoja;
     document.title = "Acompanhar pedido — " + c.nomeLoja;

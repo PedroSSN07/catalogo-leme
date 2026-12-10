@@ -5,6 +5,16 @@
    --theme-control-border: #d4c4ae;
 }
 
+.link-arrow {
+   display: inline-block;
+   width: .85em;
+   height: .85em;
+   flex: 0 0 auto;
+   background-color: currentColor;
+   -webkit-mask: url("assets/arrow-up-right.svg") center / contain no-repeat;
+   mask: url("assets/arrow-up-right.svg") center / contain no-repeat;
+}
+
 .theme-control {
    position: relative;
    display: inline-grid;
