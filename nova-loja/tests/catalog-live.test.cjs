@@ -241,11 +241,7 @@ test('cart updates admin coupons live and keeps discounts in the order and Whats
     el('checkoutCoupon').value = 'LEME10';
     el('applyCoupon').events.click();
     await flush();
-    el('checkoutName').value = 'Cliente';
-    el('checkoutPhone').value = '85999990000';
-    el('checkoutPickupDate').value = pickupDate;
-    el('checkoutPickupDate').events.change();
-    el('checkoutPickupTime').value = '09:00';
+    fillReceiving({ el });
     for (let step = 0; step < 3; step++) await submitOrder({ el });
     const [, order] = [...orders].find(([path]) => path.startsWith('pedidos/'));
     assert.deepEqual([order.cupom, order.descontoCupom, order.descontoPix, order.total], ['LEME10', 20, 4, 76]);
@@ -501,12 +497,20 @@ test('the configured Pix discount updates the promotion and cart', async () => {
 const orderSettings = { ...pickupOnly, pixDesconto: 7.5,
     pagamentos: { pix: true, credito: false, debito: false, dinheiro: false } };
 
-function fillReceiving(state) {
+function selectReceivingMethod({ el }, method) {
+    el('checkoutDelivery').value = method;
+    el('checkoutDelivery').events.change();
+}
+
+function fillReceiving(state, method = 'retirada') {
     state.el('checkoutName').value = 'Nome privado';
     state.el('checkoutPhone').value = '(85) 99900-1234';
-    state.el('checkoutPickupDate').value = pickupDate;
-    state.el('checkoutPickupDate').events.change();
-    state.el('checkoutPickupTime').value = '09:00';
+    selectReceivingMethod(state, method);
+    if (method === 'retirada') {
+        state.el('checkoutPickupDate').value = pickupDate;
+        state.el('checkoutPickupDate').events.change();
+        state.el('checkoutPickupTime').value = '09:00';
+    }
 }
 
 function fillAddress(state, street = 'Rua do teste') {
@@ -525,13 +529,13 @@ async function readyCheckout(settings = orderSettings, { review = true } = {}) {
     const state = boot({ products: [shirt], settings, cart: [cartItem] });
     await flush();
     await submitOrder(state);
-    fillReceiving(state);
+    fillReceiving(state, settings.retiradaAtiva ? 'retirada' : 'entrega');
     if (review) await submitOrder(state);
     return state;
 }
 
 test('checkout advances through three steps, preserves input and shows the selected payment total', async () => {
-    const settings = { ...orderSettings, entregaAtiva: true, retiradaAtiva: false,
+    const settings = { ...orderSettings, entregaAtiva: true, retiradaAtiva: true,
         pagamentos: { pix: true, credito: true, debito: false, dinheiro: false } };
     const state = boot({ products: [shirt], settings, cart: [cartItem],
         regions: { centro: { nome: 'Centro', valor: 18 } } });
@@ -542,14 +546,30 @@ test('checkout advances through three steps, preserves input and shows the selec
     assert.match(el('total').textContent, /Subtotal.*100,00/);
     await submitOrder(state);
     assert.match(el('checkoutStepTitle').textContent, /Etapa 2 de 3/);
+    assert.equal(el('checkoutDeliveryField').hidden, false);
+    assert.equal(el('checkoutDelivery').value, '');
+    assert.deepEqual(el('checkoutDelivery').options.map(option => option.value), ['', 'entrega', 'retirada']);
+    assert.equal(el('checkoutRegionField').hidden, true);
+    assert.equal(el('checkoutAddressField').hidden, true);
+    assert.equal(el('checkoutPickupFields').hidden, true);
     await submitOrder(state);
     assert.match(el('checkoutStatus').textContent, /nome e telefone/);
-    fillReceiving(state);
-    fillAddress(state);
+    fillReceiving(state, 'entrega');
+    assert.equal(el('checkoutRegionField').hidden, false);
+    assert.deepEqual(el('checkoutRegion').options.map(option => option.text), ['Selecione sua região', 'Centro']);
+    assert.equal(el('checkoutAddressField').hidden, true);
     await submitOrder(state);
-    assert.match(el('checkoutStatus').textContent, /região/);
+    assert.match(el('checkoutStatus').textContent, /Selecione sua região/);
     el('checkoutRegion').value = 'centro';
     el('checkoutRegion').events.change();
+    assert.equal(el('checkoutAddressField').hidden, false);
+    selectReceivingMethod(state, 'retirada');
+    assert.equal(el('checkoutRegionField').hidden, true);
+    assert.equal(el('checkoutAddressField').hidden, true);
+    assert.equal(el('checkoutPickupFields').hidden, false);
+    selectReceivingMethod(state, 'entrega');
+    assert.equal(el('checkoutAddressField').hidden, false);
+    fillAddress(state);
     await submitOrder(state);
     assert.match(el('checkoutStepTitle').textContent, /Etapa 3 de 3/);
     assert.equal(el('checkout').textContent, 'Registrar pedido');
@@ -578,16 +598,19 @@ test('checkout advances through three steps, preserves input and shows the selec
     assert.equal(el('checkoutReceipt').hidden, false);
 });
 
-test('CEP lookup fills the delivery address, updates the quote, and respects regional ambiguity', async () => {
+test('CEP lookup preserves the chosen region and live changes can require a new selection', async () => {
     const settings = { ...orderSettings, entregaAtiva: true, retiradaAtiva: false };
     const pending = [];
     const fetchCep = (url, options) => new Promise(resolve => pending.push({ url, options, resolve }));
     const centro = { nome: 'Centro', valor: 18, prazo: '2 dias' };
-    const state = boot({ settings, products: [shirt], cart: [cartItem], regions: { centro }, fetchCep });
+    const bairros = { nome: 'Bairros próximos', valor: 12 };
+    const state = boot({ settings, products: [shirt], cart: [cartItem], regions: { centro, bairros }, fetchCep });
     const { el, publish } = state;
     await flush();
     await submitOrder(state);
-    fillReceiving(state);
+    fillReceiving(state, 'entrega');
+    el('checkoutRegion').value = 'bairros';
+    el('checkoutRegion').events.change();
     const cep = el('checkoutCep');
     const lookup = el('lookupCheckoutCep').events.click;
     cep.value = '600';
@@ -614,16 +637,19 @@ test('CEP lookup fills the delivery address, updates the quote, and respects reg
     await first;
     assert.equal(el('checkoutAddress').value, 'Rua nova');
     assert.equal(el('checkoutAddressNumber').value, '25');
-    assert.equal(el('checkoutRegion').value, 'centro');
-    assert.match(el('checkoutRegionStatus').textContent, /sugerida pelo bairro/);
-    assert.match(el('cartShipping').textContent, /18,00.*2 dias/);
+    assert.equal(el('checkoutRegion').value, 'bairros');
+    assert.match(el('cartShipping').textContent, /12,00/);
     assert.equal(el('checkoutReceivingStep').hidden, false);
 
-    publish('fretes', [{ regioes: { centro, outro: { ...centro, valor: 12 } } }]);
+    publish('fretes', [{ regioes: { centro, demais: { nome: 'Demais regiões', valor: 20 } } }]);
     assert.equal(el('checkoutRegion').value, '');
-    el('checkoutRegion').value = 'outro';
+    assert.equal(el('checkoutDeliveryField').hidden, false);
+    assert.equal(el('checkoutAddressField').hidden, true);
+    assert.deepEqual(el('checkoutRegion').options.map(option => option.text),
+        ['Selecione sua região', 'Centro', 'Demais regiões']);
+    el('checkoutRegion').value = 'centro';
     el('checkoutRegion').events.change();
-    assert.match(el('cartShipping').textContent, /12,00/);
+    assert.match(el('cartShipping').textContent, /18,00.*2 dias/);
     await submitOrder(state);
     assert.match(el('checkoutReviewDelivery').textContent, /Rua nova, 25.*CEP 60000-222/);
 });
@@ -634,7 +660,9 @@ test('an unavailable CEP lookup leaves manual delivery available', async () => {
     const { el } = state;
     await flush();
     await submitOrder(state);
-    fillReceiving(state);
+    fillReceiving(state, 'entrega');
+    assert.equal(el('checkoutRegionField').hidden, true);
+    assert.equal(el('checkoutAddressField').hidden, false);
     fillAddress(state);
     await el('lookupCheckoutCep').events.click();
     assert.match(el('checkoutCepStatus').textContent, /manual/);
@@ -649,7 +677,8 @@ test('shipping and minimum purchase update in an open cart before Pix discount',
     const state = boot({ settings, regions, products: [shirt], cart: [cartItem] });
     const { el, publish } = state;
     await flush();
-    assert.equal(el('checkoutDelivery').value, 'entrega');
+    assert.equal(el('checkoutDelivery').value, '');
+    selectReceivingMethod(state, 'entrega');
     assert.equal(el('checkoutRegionField').hidden, false);
     el('checkoutRegion').value = 'centro';
     el('checkoutRegion').events.change();
@@ -677,9 +706,10 @@ test('cash change is optional and uses the order total after discounts and shipp
     await flush();
     assert.equal(el('checkoutChangeField').hidden, true);
     await submitOrder(state);
-    fillReceiving(state);
-    fillAddress(state);
+    fillReceiving(state, 'entrega');
     el('checkoutRegion').value = 'centro';
+    el('checkoutRegion').events.change();
+    fillAddress(state);
     await submitOrder(state);
     el('checkoutPayment').value = 'dinheiro';
     el('checkoutPayment').events.change();
@@ -714,6 +744,8 @@ test('pickup respects the configured hours and stores the chosen slot without fr
     const state = await readyCheckout({ ...orderSettings, retiradaHoraInicio: '13:00',
         retiradaHoraFim: '14:00', retiradaIntervalo: 30, retiradaEndereco: 'Loja LEME' }, { review: false });
     const { el } = state;
+    assert.equal(el('checkoutRegionField').hidden, true);
+    assert.equal(el('checkoutDeliveryField').hidden, false);
     assert.equal(el('checkoutPickupFields').hidden, false);
     assert.match(el('checkoutPickupNotice').textContent, /Loja LEME/);
     assert.deepEqual(el('checkoutPickupTime').options.map(option => option.value), ['', '13:00', '13:30', '14:00']);

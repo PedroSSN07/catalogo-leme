@@ -226,9 +226,14 @@
                             <div id="checkoutReceivingStep" hidden>
                                 <label>Nome <input id="checkoutName" autocomplete="name" maxlength="100" required></label>
                                 <label>Telefone <input id="checkoutPhone" type="tel" autocomplete="tel" maxlength="25" required></label>
-                                <label>Como deseja receber?
+                                <label id="checkoutDeliveryField" hidden>Como deseja receber?
                                     <select id="checkoutDelivery" required disabled>
                                         <option value="">Carregando opções…</option>
+                                    </select>
+                                </label>
+                                <label id="checkoutRegionField" hidden>Região de entrega
+                                    <select id="checkoutRegion" disabled>
+                                        <option value="">Carregando regiões…</option>
                                     </select>
                                 </label>
                                 <fieldset id="checkoutAddressField" class="checkout-address" disabled hidden>
@@ -251,10 +256,6 @@
                                         <label>UF <input id="checkoutState" autocomplete="address-level1" maxlength="2" autocapitalize="characters" required></label>
                                     </div>
                                 </fieldset>
-                                <label id="checkoutRegionField" hidden>Região de entrega
-                                    <select id="checkoutRegion" aria-describedby="checkoutRegionStatus" disabled></select>
-                                </label>
-                                <p id="checkoutRegionStatus" class="muted payment-notice" role="status"></p>
                                 <p id="checkoutDeliveryNotice" class="muted payment-notice" hidden></p>
                                 <div id="checkoutPickupFields" hidden>
                                     <label>Data da retirada <input id="checkoutPickupDate" type="date" disabled></label>

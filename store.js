@@ -64,7 +64,7 @@ let couponNotice = '';
 let stopCoupon = () => {};
 let deliveryMethods;
 let deliverySettings;
-let deliveryRegions;
+let deliveryRegions = null;
 let orderBusy = false;
 let pendingOrder = readPendingOrder();
 let receiptMessage = '';
@@ -73,7 +73,6 @@ let cartOpener;
 let cepRequest;
 let filledCep = '';
 const autofilledAddress = new Map();
-let suggestedRegion = '';
 
 function readCart() {
     try {
@@ -332,7 +331,7 @@ function updateCartTotals() {
     const total = totalLabel + money((payingPix ? pixSubtotal : discountedSubtotal) / 100 + freight);
     if (el('total').textContent !== total) el('total').textContent = total;
     const invalidChange = renderCashChange(finalStep, discountedSubtotal + (shipping?.valor ?? 0));
-    const showFreight = count > 0 && deliverySelect.value === 'entrega';
+    const showFreight = count > 0 && !deliverySelect.disabled && deliverySelect.value === 'entrega';
     const minimumForFreeShipping = receiving.centavos(deliverySettings?.freteGratisAcima);
     const remaining = Math.max(0, minimumForFreeShipping - subtotal);
     const freightStatus = el('cartShipping');
@@ -377,7 +376,7 @@ function invalidateCheckout() {
 
 function shippingQuote(subtotal) {
     const method = deliverySelect.value;
-    if (!deliveryMethods?.includes(method) || (method === 'entrega' && !deliveryRegions)) return null;
+    if (deliverySelect.disabled || !deliveryMethods?.includes(method) || (method === 'entrega' && !deliveryRegions)) return null;
     return receiving.cotar(deliverySettings, deliveryRegions || {}, method, regionSelect.value, subtotal);
 }
 
@@ -398,20 +397,6 @@ function formatAddress() {
     ].filter(Boolean).join(' · ');
 }
 
-function suggestDeliveryRegion() {
-    const status = el('checkoutRegionStatus');
-    if (deliverySelect.value !== 'entrega' || (regionSelect.value && regionSelect.value !== suggestedRegion)) {
-        status.textContent = '';
-        return;
-    }
-    const neighborhood = searchKey(addressFields.bairro.value);
-    const matches = Object.entries(deliveryRegions ?? {}).filter(([, region]) =>
-        neighborhood && searchKey(region.nome) === neighborhood);
-    suggestedRegion = matches.length === 1 ? matches[0][0] : '';
-    regionSelect.value = suggestedRegion;
-    status.textContent = suggestedRegion ? 'Região sugerida pelo bairro. Confira antes de avançar.' : '';
-}
-
 function cancelCepLookup() {
     cepRequest?.controller.abort();
     cepRequest = undefined;
@@ -430,12 +415,10 @@ function updateCepInput() {
         autofilledAddress.clear();
         filledCep = '';
     }
-    suggestDeliveryRegion();
-    updateCartTotals();
 }
 
 async function lookupCheckoutCep() {
-    if (deliverySelect.value !== 'entrega' || orderBusy || pendingOrder || cepRequest) return;
+    if (el('checkoutAddressField').disabled || orderBusy || pendingOrder || cepRequest) return;
     const status = el('checkoutCepStatus');
     const cep = readCep();
     if (!cep) {
@@ -470,8 +453,6 @@ async function lookupCheckoutCep() {
         }
         status.textContent = 'Confira o endereço e complete os campos.';
         invalidateCheckout();
-        suggestDeliveryRegion();
-        updateCartTotals();
     } catch {
         if (cepRequest === request) status.textContent = 'Busca de CEP indisponível. Preencha o endereço manualmente.';
     } finally {
@@ -505,7 +486,7 @@ function renderCheckoutReview(shipping) {
 
 function updatePickupTimes() {
     const old = pickupTime.value;
-    const times = deliverySettings && deliverySelect.value === 'retirada'
+    const times = !deliverySelect.disabled && deliverySettings && deliverySelect.value === 'retirada'
         ? receiving.horariosRetirada(deliverySettings, pickupDate.value) : [];
     const prompt = times.length ? 'Selecione o horário' : pickupDate.value ? 'Nenhum horário para esta data' : 'Escolha a data primeiro';
     pickupTime.replaceChildren(new Option(prompt, ''),
@@ -515,7 +496,17 @@ function updatePickupTimes() {
 }
 
 function updateReceivingFields() {
-    const showAddress = deliverySelect.value === 'entrega';
+    el('checkoutDeliveryField').hidden = !deliveryMethods;
+    deliverySelect.disabled = !deliveryMethods?.length;
+
+    const delivery = deliverySelect.value === 'entrega';
+    const waitingRegions = delivery && deliveryRegions === null;
+    const needsRegion = delivery && Object.keys(deliveryRegions ?? {}).length > 0;
+    el('checkoutRegionField').hidden = !waitingRegions && !needsRegion;
+    regionSelect.disabled = !needsRegion;
+    regionSelect.required = needsRegion;
+
+    const showAddress = delivery && Boolean(deliveryRegions) && (!needsRegion || Boolean(regionSelect.value));
     const address = el('checkoutAddressField');
     address.hidden = !showAddress;
     address.disabled = !showAddress;
@@ -523,16 +514,11 @@ function updateReceivingFields() {
         cancelCepLookup();
         el('checkoutCepStatus').textContent = '';
     }
-    const showRegion = showAddress && Object.keys(deliveryRegions ?? {}).length > 0;
-    el('checkoutRegionField').hidden = !showRegion;
-    regionSelect.disabled = !showRegion;
-    regionSelect.required = showRegion;
-    suggestDeliveryRegion();
     const deliveryNotice = el('checkoutDeliveryNotice');
     deliveryNotice.textContent = deliverySettings?.entregaAviso || '';
     deliveryNotice.hidden = !showAddress || !deliveryNotice.textContent;
 
-    const pickup = deliverySelect.value === 'retirada' && Boolean(deliverySettings);
+    const pickup = deliverySelect.value === 'retirada';
     el('checkoutPickupFields').hidden = !pickup;
     pickupDate.disabled = !pickup;
     pickupDate.required = pickup;
@@ -552,15 +538,14 @@ function renderDeliveryMethods(settings) {
         const selected = deliverySelect.value;
         deliverySelect.replaceChildren(new Option(enabled.length ? 'Selecione uma opção' : 'Nenhuma opção disponível', ''),
             ...enabled.map(key => new Option(deliveryLabels[key], key)));
-        deliverySelect.value = enabled.includes(selected) ? selected : enabled.length === 1 ? enabled[0] : '';
+        deliverySelect.value = enabled.includes(selected) ? selected : '';
     }
     deliveryMethods = enabled;
-    deliverySelect.disabled = !enabled.length;
     updateReceivingFields();
 }
 
 function renderDeliveryRegions(regions) {
-    deliveryRegions = regions;
+    deliveryRegions = regions ?? undefined;
     const active = Object.entries(regions || {}).sort(([, a], [, b]) => a.nome.localeCompare(b.nome, 'pt-BR'));
     const old = regionSelect.value;
     regionSelect.replaceChildren(new Option('Selecione sua região', ''), ...active.map(([id, zone]) => new Option(zone.nome, id)));
@@ -1116,14 +1101,13 @@ function showOrderReceipt(attempt, message) {
     for (const field of Object.values(addressFields)) field.value = '';
     filledCep = '';
     autofilledAddress.clear();
+    deliverySelect.value = '';
     regionSelect.value = '';
-    suggestedRegion = '';
     el('checkoutCepStatus').textContent = '';
-    el('checkoutRegionStatus').textContent = '';
     changeInput.value = '';
     clearCoupon();
     pickupDate.value = '';
-    updatePickupTimes();
+    updateReceivingFields();
     renderCart();
     el('checkoutStatus').textContent = '';
     el('checkoutConfirmation').textContent = 'Pedido #' + attempt.codigo + ' registrado. A loja ainda vai confirmar.';
@@ -1143,18 +1127,20 @@ function goToCheckoutStep(step, focus = el('checkoutStepTitle')) {
 
 function checkoutReceivingError(name, phone, address) {
     const delivery = deliverySelect.value;
-    if (!deliveryMethods?.includes(delivery)) return 'Escolha uma forma de recebimento disponível.';
     if (!name || !/^(?:55)?[1-9]\d{9,10}$/.test(phone)) {
         return 'Informe seu nome e telefone com DDD.';
     }
+    if (!deliveryMethods?.includes(delivery)) return 'Escolha uma forma de recebimento disponível.';
     if (delivery === 'entrega') {
+        if (deliveryRegions === null) return 'Aguarde o carregamento das regiões de entrega.';
+        if (!deliveryRegions) return 'Frete temporariamente indisponível. Tente novamente em instantes.';
+        if (regionSelect.required && !regionSelect.value) return 'Selecione sua região para continuar.';
         if (!readCep()) return 'Informe um CEP de 8 dígitos.';
         if (!['logradouro', 'numero', 'bairro', 'localidade'].every(key => addressFields[key].value.trim()) ||
             !/^[a-z]{2}$/i.test(addressFields.uf.value.trim())) {
             return 'Preencha rua, número, bairro, cidade e UF para a entrega.';
         }
         if (address.length > 240) return 'Reduza o endereço e o complemento para continuar.';
-        if (!deliveryRegions) return 'Frete temporariamente indisponível. Tente novamente em instantes.';
         if (!shippingQuote(receiving.centavos(cartTotal()))) return 'Selecione uma região com frete disponível para continuar.';
     }
     if (delivery === 'retirada' && !receiving.horariosRetirada(deliverySettings, pickupDate.value).includes(pickupTime.value)) {
@@ -1334,9 +1320,8 @@ deliverySelect.addEventListener('change', () => {
     updateCartTotals();
 });
 regionSelect.addEventListener('change', () => {
-    suggestedRegion = '';
-    el('checkoutRegionStatus').textContent = '';
     invalidateCheckout();
+    updateReceivingFields();
     updateCartTotals();
 });
 cepInput.addEventListener('input', updateCepInput);
@@ -1347,7 +1332,6 @@ cepInput.addEventListener('keydown', event => {
     }
 });
 cepButton.addEventListener('click', lookupCheckoutCep);
-addressFields.bairro.addEventListener('input', () => { suggestDeliveryRegion(); updateCartTotals(); });
 el('editCheckoutAddress').addEventListener('click', () => goToCheckoutStep(1, cepInput));
 pickupDate.addEventListener('change', () => { invalidateCheckout(); updatePickupTimes(); });
 pickupTime.addEventListener('change', invalidateCheckout);
